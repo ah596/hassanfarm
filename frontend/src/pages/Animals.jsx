@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
+import { filterAnimals } from '../lib/listChanges';
+import { useAnimalImage } from '../lib/useAnimalImage';
 import { Button, Card, Input, Select, SectionHeader, Table, StatCard } from '../components/ui';
 import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
 
 function AnimalPhoto({ animal }) {
-  return animal.image ? (
-    <img src={animal.image} alt={animal.name || animal.animalId} className="h-12 w-12 rounded-xl object-cover" />
+  const image = useAnimalImage(animal);
+  return image ? (
+    <img src={image} alt={animal.name || animal.animalId} className="h-12 w-12 rounded-xl object-cover" />
   ) : (
     <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#f0faf0] text-xs font-semibold text-[#3a8a3a]">—</div>
   );
@@ -89,28 +92,30 @@ export default function Animals() {
   const [filters, setFilters] = useState({ q: '', type: '', gender: '', status: '' });
   const navigate = useNavigate();
 
-  const load = async params => {
-    const res = await api.get('/animals', { params });
+  const load = async () => {
+    const res = await api.get('/animals');
     setAnimals(res.data.animals);
-    if (!params || !Object.values(params).some(Boolean)) setRegisteredAnimals(res.data.animals);
+    setRegisteredAnimals(res.data.animals);
   };
 
   useEffect(() => {
-    load(filters);
+    load().catch(err => toast.error(err.response?.data?.message || err.message));
   }, []);
 
-  const apply = async () => load(filters);
+  const apply = () => setAnimals(filterAnimals(registeredAnimals, filters));
   const remove = async id => {
     const result = await Swal.fire({ title: 'Delete Animal?', text: 'This action cannot be undone.', icon: 'warning', showCancelButton: true, confirmButtonColor: '#b91c1c', cancelButtonColor: '#001e00', confirmButtonText: 'Yes, delete' });
     if (!result.isConfirmed) return;
     try {
       await api.delete(`/animals/${id}`);
       toast.success('Animal deleted successfully.');
-      const all = await api.get('/animals');
-      setRegisteredAnimals(all.data.animals);
-      const next = all.data.animals.some(a => a.type === filters.type) ? filters : { ...filters, type: '' };
-      setFilters(next);
-      load(next);
+      const remaining = registeredAnimals.filter(animal => animal.id !== id);
+      setRegisteredAnimals(remaining);
+      setAnimals(current => current.filter(animal => animal.id !== id));
+      if (filters.type && !remaining.some(animal => animal.type === filters.type)) {
+        setFilters(current => ({ ...current, type: '' }));
+        setAnimals(filterAnimals(remaining, { ...filters, type: '' }));
+      }
     } catch (err) {
       Swal.fire({ icon: 'error', title: 'Error', text: err.response?.data?.message || err.message, confirmButtonColor: '#001e00' });
     }
@@ -152,7 +157,7 @@ export default function Animals() {
     () => [...new Set(animals.flatMap(animal => [animal.name, animal.animalId, animal.breed]).filter(Boolean))],
     [animals]
   );
-  const setMobileType = type => { const next = { ...filters, type }; setFilters(next); load(next); };
+  const setMobileType = type => { const next = { ...filters, type }; setFilters(next); setAnimals(filterAnimals(registeredAnimals, next)); };
   const searchMobile = event => { const next = { ...filters, q: event.target.value }; setFilters(next); };
 
   return (

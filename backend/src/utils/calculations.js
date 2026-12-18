@@ -77,6 +77,12 @@ export function buildSummary(animals = [], expenses = [], sales = [], feed = [],
     groupedMedicine.get(key).push(item);
   }
 
+  // Join each animal to its first sale once, instead of scanning every sale
+  // for every animal. Preserve the existing first-sale calculation semantics.
+  const saleByAnimalId = new Map();
+  for (const sale of sales) {
+    if (!saleByAnimalId.has(sale.animalId)) saleByAnimalId.set(sale.animalId, sale);
+  }
   const animalFinancials = animals.map(animal => {
     const key = animal.animalId;
     const animalExpenses = [
@@ -84,7 +90,7 @@ export function buildSummary(animals = [], expenses = [], sales = [], feed = [],
       ...(groupedFeed.get(key) || []),
       ...(groupedMedicine.get(key) || [])
     ];
-    const sale = sales.find(entry => entry.animalId === key) || null;
+    const sale = saleByAnimalId.get(key) || null;
     return {
       ...animal,
       financials: computeFinancials({
@@ -101,10 +107,7 @@ export function buildSummary(animals = [], expenses = [], sales = [], feed = [],
   const totalOtherExpenses = expenses
     .filter(item => !['Feed', 'Medicine', 'Veterinary', 'Vaccination', 'Transportation'].includes(item.category))
     .reduce((sum, item) => sum + toNumber(item.amount), 0);
-  const totalInvestment = animals.reduce((sum, animal) => {
-    const entry = animalFinancials.find(item => item.id === animal.id);
-    return sum + (entry?.financials.totalCost || 0);
-  }, 0);
+  const totalInvestment = animalFinancials.reduce((sum, animal) => sum + animal.financials.totalCost, 0);
   const totalSales = sales.reduce((sum, item) => sum + toNumber(item.salePrice), 0);
   const totalProfit = animalFinancials.reduce((sum, item) => sum + Math.max(0, item.financials.netProfit), 0);
   const totalLoss = Math.abs(animalFinancials.reduce((sum, item) => sum + Math.min(0, item.financials.netProfit), 0));

@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../lib/api';
+import { calculateAnimalSummary } from '../../../shared/animalSummary.mjs';
 import { Button, Card, Input, Select, SectionHeader, Textarea } from '../components/ui';
 import CowLoader from '../components/CowLoader';
 import toast from 'react-hot-toast';
@@ -41,13 +42,10 @@ export default function AnimalDetails() {
 
   const load = async () => {
     setLoading(true);
-    const [animalRes, summaryRes] = await Promise.all([
-      api.get(`/animals/${id}`),
-      api.get(`/animals/${id}/summary`)
-    ]);
+    const animalRes = await api.get(`/animals/${id}`);
     const item = animalRes.data.animal;
     setAnimal(item);
-    setSummary(summaryRes.data);
+    setSummary(animalRes.data.summary);
     setForm({
       animalId: item.animalId || '',
       name: item.name || '',
@@ -79,9 +77,16 @@ export default function AnimalDetails() {
   const save = async e => {
     e.preventDefault();
     try {
-      await api.put(`/animals/${id}`, form);
+      const payload = { ...form };
+      if (payload.image === animal.image) delete payload.image;
+      const response = await api.put(`/animals/${id}`, payload);
+      const next = { ...animal, ...response.data.animal };
+      setAnimal(next);
+      setForm(current => ({ ...current, ...response.data.animal, purchaseDate: response.data.animal.purchaseDate?.slice(0, 10) || '', dob: response.data.animal.dob?.slice(0, 10) || '' }));
+      const details = next.details || {};
+      setSummary(calculateAnimalSummary(next, details.expenses || [], details.feed || [], details.medicine || [], details.sale));
       toast.success('Animal updated successfully!');
-      await load();
+
     } catch (err) {
       Swal.fire({ icon: 'error', title: 'Update Failed', text: err.response?.data?.message || err.message, confirmButtonColor: '#001e00' });
     }
@@ -104,10 +109,11 @@ export default function AnimalDetails() {
     setSavingBreeding(true);
     setBreedingError('');
     try {
-      await api.post(`/animals/${id}/breeding`, breedingForm);
+      const response = await api.post(`/animals/${id}/breeding`, breedingForm);
+      setAnimal(current => ({ ...current, breedingHistory: [...(current.breedingHistory || []), response.data.breeding] }));
       toast.success('Breeding record saved!');
       setBreedingForm({ breedingDate: '', pregnancyNumber: '1', notes: '' });
-      await load();
+
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       setBreedingError(msg);
@@ -122,10 +128,11 @@ export default function AnimalDetails() {
     if (!actualBirthDate) return;
     setBreedingError('');
     try {
-      await api.post(`/animals/${id}/breeding/${breedingId}/birth`, { actualBirthDate });
+      const response = await api.post(`/animals/${id}/breeding/${breedingId}/birth`, { actualBirthDate });
+      setAnimal(current => ({ ...current, breedingHistory: current.breedingHistory.map(row => row.id === breedingId ? response.data.breeding : row) }));
       toast.success('Birth recorded!');
       setBirthDates(current => ({ ...current, [breedingId]: '' }));
-      await load();
+
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       setBreedingError(msg);

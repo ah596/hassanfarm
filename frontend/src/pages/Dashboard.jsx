@@ -34,9 +34,9 @@ function Donut({ male = 0, female = 0 }) {
 }
 
 export default function Dashboard() {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => api.peek('/dashboard') || null);
   const [error, setError] = useState('');
-  useEffect(() => { api.get('/dashboard').then(res => setData(res.data)).catch(err => setError(err.response?.data?.message || err.message)); }, []);
+  useEffect(() => { let active = true; api.get('/dashboard', { showLoader: !api.peek('/dashboard') }).then(res => { if (active) setData(res.data); }).catch(err => { if (active) setError(err.response?.data?.message || err.message); }); return () => { active = false; }; }, []);
   const summary = data?.summary;
   const activities = useMemo(() => summary ? [
     { icon: 'animal', title: 'Animals Registered', detail: `${summary.totalAnimals || 0} animals in your farm`, meta: `${summary.availableAnimals || 0} available`, tone: 'green' },
@@ -45,9 +45,10 @@ export default function Dashboard() {
     { icon: 'expense', title: 'Medicine Recorded', detail: 'Total medicine expense', meta: money(summary.totalMedicineExpenses), tone: 'blue' },
     { icon: 'revenue', title: 'Animals Sold', detail: `${summary.soldAnimals || 0} recorded sales`, meta: money(summary.totalSales), tone: 'yellow' },
   ] : [], [summary]);
-  if (error) return <div className="farm-error">{error}</div>;
+  if (error && !data) return <div className="farm-error">{error}</div>;
   if (!data) return <CowLoader label="Loading dashboard..." overlay />;
   return <div className="farm-dashboard">
+    {error ? <p role="alert" className="farm-error">Could not refresh dashboard. Showing the last loaded data.</p> : null}
     <div className="farm-mobile-title"><div><h1>Dashboard</h1><p>Maweshi Farm Management</p></div><div className="farm-mobile-tools"><button aria-label="Notifications"><Icon name="bell" /></button><img src="/logo.png" alt="Profile" /></div></div>
     <section className="farm-quick-actions"><div className="farm-label">Quick Actions</div><div className="farm-action-grid"><Link to="/farm/animals/new"><span><Icon name="plus" /></span>Add Animal</Link><Link to="/farm/feed"><span><Icon name="feed" /></span>Log Feed</Link><Link to="/farm/expenses"><span><Icon name="expense" /></span>Expenses</Link></div></section>
     <div className="farm-metrics-grid"><MetricCard title="Total Animals" value={summary.totalAnimals} icon="animal" hint={`Sold: ${summary.soldAnimals} · Available: ${summary.availableAnimals}`} /><MetricCard title="Total Investment" value={money(summary.totalInvestment)} icon="feed" /><MetricCard title="Total Sales" value={money(summary.totalSales)} icon="revenue" /><MetricCard title="Net Profit" value={money(summary.profitSummary?.netProfit)} icon="revenue" accent /></div>

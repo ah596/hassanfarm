@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../lib/api';
+import { insertByDate } from '../lib/listChanges';
 import { Button, Card, Input, SectionHeader, Table, Textarea } from '../components/ui';
 import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
@@ -20,10 +21,10 @@ export default function Medicine() {
   const submit = async e => {
     e.preventDefault();
     try {
-      await api.post('/medicine', form);
+      const response = await api.post('/medicine', form);
+      setRows(current => insertByDate(current, response.data.medicine, 'date'));
       toast.success('Medicine record saved!');
       setForm(initial);
-      load();
     } catch (err) {
       Swal.fire({ icon: 'error', title: 'Error', text: err.response?.data?.message || err.message, confirmButtonColor: '#001e00' });
     }
@@ -35,7 +36,7 @@ export default function Medicine() {
     try {
       await api.delete(`/medicine/${id}`);
       toast.success('Medicine record deleted.');
-      load();
+      setRows(current => current.filter(row => row.id !== id));
     } catch (err) {
       Swal.fire({ icon: 'error', title: 'Error', text: err.response?.data?.message || err.message, confirmButtonColor: '#001e00' });
     }

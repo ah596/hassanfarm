@@ -1,3 +1,4 @@
+import { calculateAnimalSummary } from '../../../shared/animalSummary.mjs';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { AppError } from '../utils/errors.js';
 import { collectionRefs } from '../services/firestore.js';
@@ -39,7 +40,8 @@ const withBreedingStatus = record => {
 };
 
 export const listAnimals = asyncHandler(async (req, res) => {
-  const snapshot = await collectionRefs.animals().where('userId', '==', req.user.uid).get();
+  const snapshot = await collectionRefs.animals().where('userId', '==', req.user.uid)
+    .select('animalId', 'name', 'type', 'gender', 'breed', 'color', 'weight', 'dob', 'purchaseDate', 'purchasePrice', 'sellerName', 'sellerContact', 'status', 'notes', 'isSelfBreed', 'createdAt', 'updatedAt', 'breedingHistory', 'parentId', 'parentAnimalId', 'parentName', 'birthRecordId').get();
   let animals = snapshot.docs.map(toAnimal);
   const { q, type, gender, status, breed, sortBy = 'createdAt', order = 'desc' } = req.query;
 
@@ -70,9 +72,19 @@ export const listAnimals = asyncHandler(async (req, res) => {
   res.json({
     animals: animals.map(animal => ({
       ...animal,
+      imagePath: `/animals/${encodeURIComponent(animal.id)}/image`,
       breedingHistory: (animal.breedingHistory || []).map(withBreedingStatus)
     }))
   });
+});
+
+// Keep large legacy inline photos off list/selector responses; authenticate separately.
+export const getAnimalImage = asyncHandler(async (req, res) => {
+  const doc = await collectionRefs.animals().doc(req.params.id).get();
+  if (!doc.exists) throw new AppError('Animal not found', 404);
+  const animal = doc.data();
+  if (animal.userId !== req.user.uid) throw new AppError('Not authorized', 403);
+  res.json({ image: animal.image || null });
 });
 
 export const getAnimal = asyncHandler(async (req, res) => {
@@ -99,6 +111,7 @@ export const getAnimal = asyncHandler(async (req, res) => {
 
   const breedingHistory = (animal.breedingHistory || []).map(withBreedingStatus);
   res.json({
+    summary: calculateAnimalSummary(animal, expenses, feed, medicine, sale),
     animal: {
       id: animalDoc.id,
       ...animal,
@@ -371,9 +384,9 @@ export const updateAnimal = asyncHandler(async (req, res) => {
   } else {
     await existingDoc.ref.set(updates, { merge: true });
   }
-  const updated = await collectionRefs.animals().doc(req.params.id).get();
-
-  res.json({ message: 'Animal updated', animal: { id: updated.id, ...updated.data() } });
+  res.json({ message: 'Animal updated', animal: { id: existingDoc.id, ...existing, ...updates,
+    ...(existing.breedingHistory ? { breedingHistory: existing.breedingHistory.map(withBreedingStatus) } : {})
+  } });
 });
 
 export const deleteAnimal = asyncHandler(async (req, res) => {
@@ -404,29 +417,5 @@ export const animalSummary = asyncHandler(async (req, res) => {
   const medicine = medicineSnap.docs.map(doc => doc.data());
   const sale = saleSnap.docs[0]?.data() || null;
 
-  const feedCost = feed.reduce((sum, item) => sum + Number(item.totalCost || item.amount || 0), 0);
-  const medicineCost = medicine.reduce((sum, item) => sum + Number(item.cost || item.amount || 0), 0);
-  const otherCost = expenses.filter(item => !['Feed', 'Medicine', 'Veterinary', 'Vaccination', 'Transportation'].includes(item.category)).reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const transportCost = expenses.filter(item => item.category === 'Transportation').reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const totalInvestment = Number(animal.purchasePrice || 0) + feedCost + medicineCost + otherCost + transportCost;
-  const salePrice = Number(sale?.salePrice || 0);
-  const netProfit = salePrice - totalInvestment;
-  const daysKept = safeDate(animal.purchaseDate) ? Math.ceil((Date.now() - new Date(animal.purchaseDate).getTime()) / (1000 * 60 * 60 * 24)) : 0;
-
-  res.json({
-    animalId: animal.animalId,
-    type: animal.type,
-    gender: animal.gender,
-    purchaseCost: Number(animal.purchasePrice || 0),
-    feedCost,
-    medicineCost,
-    transportCost,
-    otherCost,
-    totalInvestment,
-    salePrice,
-    netProfit,
-    roi: totalInvestment > 0 ? (netProfit / totalInvestment) * 100 : 0,
-    profitMargin: salePrice > 0 ? (netProfit / salePrice) * 100 : 0,
-    daysKept
-  });
+  res.json(calculateAnimalSummary(animal, expenses, feed, medicine, sale));
 });

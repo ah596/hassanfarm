@@ -21,13 +21,23 @@ export default function Reports() {
   const [expenses, setExpenses] = useState([]);
   const [monthly, setMonthly] = useState([]);
   const [tab, setTab] = useState('profit');
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('/reports/profit').then(res => setProfit(res.data));
-    api.get('/reports/sales').then(res => setSales(res.data.rows));
-    api.get('/reports/expenses').then(res => setExpenses(res.data.rows));
-    api.get('/reports/monthly-profit').then(res => setMonthly(res.data.rows));
-  }, []);
+    let active = true;
+    setError('');
+    const path = tab === 'monthly' ? 'monthly-profit' : tab;
+    api.get(`/reports/${path}`).then(({ data }) => {
+      if (!active) return;
+      if (tab === 'profit') setProfit(data);
+      else if (tab === 'sales') setSales(data.rows);
+      else if (tab === 'expenses') setExpenses(data.rows);
+      else setMonthly(data.rows);
+    }).catch(() => {
+      if (active) setError('Unable to load this report. Please try again.');
+    });
+    return () => { active = false; };
+  }, [tab]);
 
   return (
     <div className="space-y-6">
@@ -41,6 +51,7 @@ export default function Reports() {
           <Button variant={tab === 'monthly' ? 'primary' : 'secondary'} onClick={() => setTab('monthly')}>Monthly</Button>
         </div>}
       />
+      {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
 
       {tab === 'profit' ? (
         <Card>

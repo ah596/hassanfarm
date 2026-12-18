@@ -1,6 +1,8 @@
 import admin from 'firebase-admin';
+import { initializeFirestore } from 'firebase-admin/firestore';
 
 let appInitialized = false;
+let firestore;
 
 export function initFirebaseAdmin() {
   if (appInitialized) return admin;
@@ -29,7 +31,12 @@ export function initFirebaseAdmin() {
 
 export function getDb() {
   const firebaseAdmin = initFirebaseAdmin();
-  return firebaseAdmin.firestore();
+  // This API uses request/response reads, not snapshot listeners. REST avoids
+  // loading and connecting the gRPC stack on the first serverless request.
+  firestore ||= initializeFirestore(firebaseAdmin.app(), {
+    preferRest: process.env.FIRESTORE_PREFER_REST !== 'false'
+  });
+  return firestore;
 }
 
 export function getAuth() {

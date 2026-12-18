@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import api from '../lib/api';
+import { useAnimalImage } from '../lib/useAnimalImage';
 import { Button, Card, Input, SectionHeader, Select, Textarea } from '../components/ui';
 import CowLoader from '../components/CowLoader';
 import Swal from 'sweetalert2';
@@ -20,6 +21,11 @@ function getEstimate(type, breedingDate) {
 function pregnancyProgress(type, remainingDays) {
   const totalDays = GESTATION_DAYS[type] || 1;
   return Math.min(100, Math.max(5, ((totalDays - Math.max(0, Number(remainingDays) || 0)) / totalDays) * 100));
+}
+
+function PregnancyPhoto({ animal, small = false }) {
+  const image = useAnimalImage(animal);
+  return image ? <img src={image} alt={animal.name || animal.animalId} className={small ? 'h-14 w-14 rounded-xl object-cover' : 'h-full w-full object-cover object-center'} /> : <div className={small ? 'flex h-14 w-14 items-center justify-center rounded-xl bg-white text-xs text-[#B3B3B3]' : 'flex h-full items-center justify-center text-sm font-medium text-[#3a8a3a]'}>{small ? 'No photo' : 'No animal photo'}</div>;
 }
 
 export default function Pregnancy() {
@@ -53,9 +59,13 @@ export default function Pregnancy() {
       .finally(() => setLoading(false));
   }, []);
 
-  const refreshAnimal = async animalId => {
-    const res = await api.get(`/animals/${animalId}`);
-    setAnimals(cur => cur.map(a => a.id === animalId ? res.data.animal : a));
+  const applyBreeding = (animalId, breeding, deletedId, child) => {
+    setAnimals(current => {
+      const next = current.map(animal => animal.id !== animalId ? animal : {
+        ...animal, breedingHistory: [...(animal.breedingHistory || []).filter(row => row.id !== (breeding?.id || deletedId)), ...(breeding ? [breeding] : [])]
+      });
+      return child && !next.some(animal => animal.id === child.id) ? [...next, child] : next;
+    });
   };
 
   const togglePanel = (recordId, type, record) => {
@@ -78,7 +88,7 @@ export default function Pregnancy() {
     setSaving(true); setError('');
     try {
       const res = await api.post(`/animals/${animal.id}/breeding/${record.id}/outcome`, outcomeForm);
-      await refreshAnimal(animal.id);
+      applyBreeding(animal.id, res.data.breeding, null, res.data.child);
       toast.success(res.data.child ? `Baby ${res.data.child.animalId} created!` : 'Outcome saved.');
       setActivePanel(null);
     } catch (err) { setError(err.response?.data?.message || err.message); }
@@ -89,8 +99,8 @@ export default function Pregnancy() {
     e.preventDefault();
     setSaving(true); setError('');
     try {
-      await api.put(`/animals/${animal.id}/breeding/${record.id}`, editForm);
-      await refreshAnimal(animal.id);
+      const res = await api.put(`/animals/${animal.id}/breeding/${record.id}`, editForm);
+      applyBreeding(animal.id, res.data.breeding);
       toast.success('Record updated!');
       setActivePanel(null);
     } catch (err) { setError(err.response?.data?.message || err.message); }
@@ -102,7 +112,7 @@ export default function Pregnancy() {
     if (!result.isConfirmed) return;
     try {
       await api.delete(`/animals/${animal.id}/breeding/${record.id}`);
-      await refreshAnimal(animal.id);
+      applyBreeding(animal.id, null, record.id);
       toast.success('Record deleted.');
       if (activePanel?.recordId === record.id) setActivePanel(null);
     } catch (err) {
@@ -115,8 +125,8 @@ export default function Pregnancy() {
     if (!selectedAnimal) return;
     setSaving(true); setError('');
     try {
-      await api.post(`/animals/${selectedAnimal.id}/breeding`, addForm);
-      await refreshAnimal(selectedAnimal.id);
+      const res = await api.post(`/animals/${selectedAnimal.id}/breeding`, addForm);
+      applyBreeding(selectedAnimal.id, res.data.breeding);
       toast.success('Pregnancy record saved!');
       setAddForm({ breedingDate: '', pregnancyNumber: '1', notes: '' });
     } catch (err) { setError(err.response?.data?.message || err.message); }
@@ -201,7 +211,7 @@ export default function Pregnancy() {
                   {/* Mobile */}
                   <div className="pregnancy-mobile-record overflow-hidden rounded-2xl border border-[#d7ead7] bg-[#fbfefb] shadow-card md:hidden">
                     <div className="relative h-32 overflow-hidden bg-[#d6f0d6]">
-                      {animal.image ? <img src={animal.image} alt={animal.name || animal.animalId} className="h-full w-full object-cover object-center" /> : <div className="flex h-full items-center justify-center text-sm font-medium text-[#3a8a3a]">No animal photo</div>}
+                      <PregnancyPhoto animal={animal} />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#001e00]/75 via-transparent to-transparent" />
                       <div className="absolute left-3 top-3 flex gap-1.5 text-[9px] font-bold uppercase tracking-wide">
                         <span className="pregnancy-mobile-tag rounded-md bg-white/90 px-2 py-1 text-[#001e00]">{animal.animalId}</span>
@@ -254,7 +264,7 @@ export default function Pregnancy() {
                   <div className="hidden rounded-xl border border-[#D4D4D4] bg-[#F7F7F7] p-4 text-sm md:block">
                     <div className="mb-3 flex items-center justify-between gap-4">
                       <div className="flex items-center gap-3">
-                        {animal.image ? <img src={animal.image} alt={animal.name || animal.animalId} className="h-14 w-14 rounded-xl object-cover" /> : <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-white text-xs text-[#B3B3B3]">No photo</div>}
+                        <PregnancyPhoto animal={animal} small />
                         <div>
                           <div className="font-bold text-[#2B2B2B]">{animal.name || animal.animalId}</div>
                           <div className="text-sm text-[#B3B3B3]">{animal.breed || 'Breed not recorded'} · {animal.animalId} · {animal.type}</div>

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   listAnimals,
+  getAnimalImage,
   getAnimal,
   createAnimal,
   updateAnimal,
@@ -20,6 +21,7 @@ router.use(protect);
 router.get('/', listAnimals);
 router.post('/', createAnimal);
 router.get('/:id', getAnimal);
+router.get('/:id/image', getAnimalImage);
 router.get('/:id/summary', animalSummary);
 router.post('/:id/breeding', recordBreeding);
 router.put('/:id/breeding/:breedingId', updateBreeding);

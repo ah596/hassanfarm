@@ -13,6 +13,8 @@ import cropRoutes from './routes/cropRoutes.js';
 import dairyRoutes from './routes/dairyRoutes.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { initFirebaseAdmin } from './config/firebase.js';
+import { protect } from './middleware/auth.js';
+import { getBootstrap } from './controllers/bootstrapController.js';
 
 dotenv.config();
 initFirebaseAdmin();
@@ -30,6 +32,7 @@ app.get('/health', (req, res) => {
 // Vercel Services removes the /api route prefix before forwarding requests.
 // Keeping both paths also preserves the local API URL (http://localhost:5000/api).
 app.use(['/api/auth', '/auth'], authRoutes);
+app.get(['/api/bootstrap', '/bootstrap'], protect, getBootstrap);
 app.use(['/api/animals', '/animals'], animalRoutes);
 app.use(['/api/expenses', '/expenses'], expenseRoutes);
 app.use(['/api/feed', '/feed'], feedRoutes);

@@ -42,7 +42,7 @@ export const updateMedicine = asyncHandler(async (req, res) => {
   if (existing.data().userId && existing.data().userId !== req.user.uid) throw new AppError('Not authorized', 403);
   const payload = medicineSchema.partial().parse(req.body);
   await collectionRefs.medicine().doc(req.params.id).set(payload, { merge: true });
-  const updated = await collectionRefs.medicine().doc(req.params.id).get();
+  const updated = { id: existing.id, data: () => ({ ...existing.data(), ...payload }) };
   res.json({ message: 'Medicine updated', medicine: toDoc(updated) });
 });
 

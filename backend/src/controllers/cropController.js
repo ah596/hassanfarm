@@ -1,4 +1,7 @@
+import { buildCropDashboard } from '../../../shared/cropDashboard.mjs';
+import { mergeDocument } from '../utils/mergeDocument.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { groupRecords } from '../utils/groupRecords.js';
 import { AppError } from '../utils/errors.js';
 import { collectionRefs } from '../services/firestore.js';
 import { cropActivitySchema, cropSaleSchema, cropSeasonSchema, cropYieldSchema } from '../utils/validators.js';
@@ -75,11 +78,13 @@ const prepareActivity = payload => {
   return { ...payload, details, totalCost, quantity: amount(payload.quantity) };
 };
 
-export const listSeasons = asyncHandler(async (req, res) => {
-  const seasons = (await collectionRefs.cropSeasons().where('userId', '==', req.user.uid).get()).docs.map(toDoc);
+export async function loadSeasons(userId) {
+  const seasons = (await collectionRefs.cropSeasons().where('userId', '==', userId).get()).docs.map(toDoc);
   seasons.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-  res.json({ seasons });
-});
+  return { seasons };
+}
+
+export const listSeasons = asyncHandler(async (req, res) => res.json(await loadSeasons(req.user.uid)));
 
 export const createSeason = asyncHandler(async (req, res) => {
   const payload = cropSeasonSchema.parse(req.body);
@@ -92,10 +97,10 @@ export const createSeason = asyncHandler(async (req, res) => {
 export const getSeason = asyncHandler(async (req, res) => res.json({ season: await ensureSeason(req.params.seasonId, req.user.uid) }));
 
 export const updateSeason = asyncHandler(async (req, res) => {
-  await ensureSeason(req.params.seasonId, req.user.uid);
+  const existing = await ensureSeason(req.params.seasonId, req.user.uid);
   const payload = cropSeasonSchema.partial().parse(req.body);
   await collectionRefs.cropSeasons().doc(req.params.seasonId).set(payload, { merge: true });
-  res.json({ season: await ensureSeason(req.params.seasonId, req.user.uid) });
+  res.json({ season: { ...existing, ...payload } });
 });
 
 export const deleteSeason = asyncHandler(async (req, res) => {
@@ -129,8 +134,7 @@ export const updateActivity = asyncHandler(async (req, res) => {
   const payload = cropActivitySchema.parse(req.body);
   const doc = prepareActivity(payload);
   await existing.ref.set(doc, { merge: true });
-  const updated = await existing.ref.get();
-  res.json({ activity: toDoc(updated) });
+  res.json({ activity: mergeDocument(toDoc(existing), doc) });
 });
 
 export const deleteActivity = asyncHandler(async (req, res) => {
@@ -153,7 +157,7 @@ export const updateYield = asyncHandler(async (req, res) => {
   if (!existing.exists || existing.data().userId !== req.user.uid || existing.data().seasonId !== req.params.seasonId) throw new AppError('Harvest record not found', 404);
   const payload = cropYieldSchema.parse(req.body);
   await existing.ref.set({ ...payload, totalProduction: amount(payload.totalProduction), calculatedProduction: amount(payload.calculatedProduction) }, { merge: true });
-  res.json({ yield: toDoc(await existing.ref.get()) });
+  res.json({ yield: { ...toDoc(existing), ...payload, totalProduction: amount(payload.totalProduction), calculatedProduction: amount(payload.calculatedProduction) } });
 });
 export const deleteYield = asyncHandler(async (req, res) => {
   const snap = await collectionRefs.cropYields().doc(req.params.recordId).get(); if (!snap.exists || snap.data().userId !== req.user.uid || snap.data().seasonId !== req.params.seasonId) throw new AppError('Yield record not found', 404); await snap.ref.delete(); res.json({ message: 'Yield deleted' });
@@ -214,7 +218,7 @@ export const updateSale = asyncHandler(async (req, res) => {
   const grossAmount = finalQty * amount(ratePerUnit);
   const doc = { ...payload, totalKg, kaatKg, finalKg, finalQty, grossAmount, netSaleAmount: grossAmount };
   await existing.ref.set(doc, { merge: true });
-  res.json({ sale: toDoc(await existing.ref.get()) });
+  res.json({ sale: { ...toDoc(existing), ...doc } });
 });
 
 export const deleteSale = asyncHandler(async (req, res) => {
@@ -224,25 +228,23 @@ export const deleteSale = asyncHandler(async (req, res) => {
 export const cropDashboard = asyncHandler(async (req, res) => {
   const season = await ensureSeason(req.params.seasonId, req.user.uid);
   const [activities, yields, sales] = await Promise.all([listForSeason(collectionRefs.cropActivities, season.id, req.user.uid), listForSeason(collectionRefs.cropYields, season.id, req.user.uid), listForSeason(collectionRefs.cropSales, season.id, req.user.uid)]);
-  const costsByType = Object.fromEntries(['Land Preparation', 'Seed / Sowing', 'Fertilizer', 'Spray / Pesticide', 'Pesticide Application', 'Irrigation', 'Labour', 'Machinery', 'Other Expense', 'Harvesting'].map(type => [type, activities.filter(a => a.type === type).reduce((sum, a) => sum + amount(a.totalCost), 0)]));
-  const activityCost = activities.reduce((sum, item) => sum + amount(item.totalCost), 0);
-  const rentCost = season.landOwnership === 'Rented / Theka' ? amount(season.rentCost) : 0;
-  const totalInvestment = activityCost + rentCost;
-  const totalProduction = yields.reduce((sum, item) => sum + amount(item.totalProduction), 0);
-  const harvestTotals = yields.reduce((totals, item) => ({ ...totals, [item.unit || 'Unspecified']: (totals[item.unit || 'Unspecified'] || 0) + amount(item.totalProduction) }), {});
-  const totalRevenue = sales.reduce((sum, item) => sum + amount(item.netSaleAmount), 0);
-  const acres = season.areaUnit === 'Acre' ? amount(season.totalArea) : season.areaUnit === 'Kanal' ? amount(season.totalArea) / 8 : amount(season.totalArea) / 160;
-  const landPreparationCost = costsByType['Land Preparation'];
-  const fertilizerRecords = activities.filter(a => a.type === 'Fertilizer');
-  const fertilizerCost = costsByType.Fertilizer;
-  const sprayRecords = activities.filter(a => a.type === 'Spray / Pesticide');
-  const pesticideRecords = activities.filter(a => a.type === 'Pesticide Application');
-  const timeline = [...activities.map(a => ({ id: a.id, date: a.date, title: a.title, type: a.type, detail: a.quantity ? `${a.quantity} ${a.unit || ''}`.trim() : '' })), ...yields.map(y => ({ id: y.id, date: y.date, title: `${y.harvestNumber} yield recorded`, type: 'Yield', detail: `${y.totalProduction} ${y.unit}` })), ...sales.map(s => ({ id: s.id, date: s.saleDate, title: `Sold to ${s.buyerName}`, type: 'Sale', detail: `${s.quantitySold} ${s.unit}` }))].sort(byNewestDate);
-  res.json({ season, activities, yields, sales, timeline, summary: { costsByType, totalInvestment, totalRevenue, netProfit: totalRevenue - totalInvestment, totalProduction, harvestTotals, acres, costPerAcre: acres ? totalInvestment / acres : 0, revenuePerAcre: acres ? totalRevenue / acres : 0, profitPerAcre: acres ? (totalRevenue - totalInvestment) / acres : 0, yieldPerAcre: acres ? totalProduction / acres : 0, roi: totalInvestment ? ((totalRevenue - totalInvestment) / totalInvestment) * 100 : 0, irrigationCount: activities.filter(a => a.type === 'Irrigation').length, landPreparation: { totalCost: landPreparationCost, costPerAcre: acres ? landPreparationCost / acres : 0, operations: activities.filter(a => a.type === 'Land Preparation').length }, fertilizer: { totalCost: fertilizerCost, totalBags: fertilizerRecords.reduce((sum, item) => sum + amount(item.details?.bags), 0), applications: fertilizerRecords.length }, spray: { totalCost: costsByType['Spray / Pesticide'], applications: sprayRecords.length }, pesticide: { totalCost: costsByType['Pesticide Application'], applications: pesticideRecords.length } } });
+  res.json(buildCropDashboard(season, activities, yields, sales));
 });
 
 export const cropReports = asyncHandler(async (req, res) => {
-  const seasons = (await collectionRefs.cropSeasons().where('userId', '==', req.user.uid).get()).docs.map(toDoc);
-  const rows = await Promise.all(seasons.map(async season => { const activities = await listForSeason(collectionRefs.cropActivities, season.id, req.user.uid); const sales = await listForSeason(collectionRefs.cropSales, season.id, req.user.uid); const expenses = activities.reduce((sum, a) => sum + amount(a.totalCost), 0) + (season.landOwnership === 'Rented / Theka' ? amount(season.rentCost) : 0); const revenue = sales.reduce((sum, s) => sum + amount(s.netSaleAmount), 0); return { id: season.id, crop: season.cropName, field: season.fieldName, season: season.season, expenses, revenue, profit: revenue - expenses, status: season.status }; }));
+  const [seasonsSnap, activitiesSnap, salesSnap] = await Promise.all([
+    collectionRefs.cropSeasons().where('userId', '==', req.user.uid).select('cropName', 'fieldName', 'season', 'status', 'landOwnership', 'rentCost').get(),
+    collectionRefs.cropActivities().where('userId', '==', req.user.uid).select('seasonId', 'totalCost').get(),
+    collectionRefs.cropSales().where('userId', '==', req.user.uid).select('seasonId', 'netSaleAmount').get()
+  ]);
+  const activitiesBySeason = groupRecords(activitiesSnap.docs.map(toDoc), 'seasonId');
+  const salesBySeason = groupRecords(salesSnap.docs.map(toDoc), 'seasonId');
+  const rows = seasonsSnap.docs.map(toDoc).map(season => {
+    const activities = activitiesBySeason.get(season.id) || [];
+    const sales = salesBySeason.get(season.id) || [];
+    const expenses = activities.reduce((sum, activity) => sum + amount(activity.totalCost), 0) + (season.landOwnership === 'Rented / Theka' ? amount(season.rentCost) : 0);
+    const revenue = sales.reduce((sum, sale) => sum + amount(sale.netSaleAmount), 0);
+    return { id: season.id, crop: season.cropName, field: season.fieldName, season: season.season, expenses, revenue, profit: revenue - expenses, status: season.status };
+  });
   res.json({ rows });
 });

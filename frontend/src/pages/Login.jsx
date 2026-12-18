@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, user, loading: preparingModules } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
@@ -51,7 +51,7 @@ export default function Login() {
         </div>
         <button type="submit" disabled={loading}
           className="w-full rounded-xl bg-[#001e00] py-3 text-sm font-semibold text-white transition hover:bg-[#0f3d0f] disabled:opacity-60">
-          {loading ? 'Signing in...' : 'Sign in →'}
+          {loading ? (user && preparingModules ? 'Preparing modules...' : 'Signing in...') : 'Sign in →'}
         </button>
       </form>
       <p className="mt-5 text-center text-sm text-[#3a8a3a]">

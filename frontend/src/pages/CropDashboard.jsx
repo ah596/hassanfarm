@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import api from '../lib/api';
+import { applyCropChange } from '../../../shared/cropDashboard.mjs';
 import { Button, Card, Input, LoadingState, Select, Textarea } from '../components/ui';
 import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
@@ -59,19 +60,20 @@ export default function CropDashboard() {
     const rate = Number(land.rate) || 0;
     return land.rateType === 'Per Acre' ? (Number(land.totalArea) || 0) * rate : land.rateType === 'Per Round' ? (Number(land.rounds) || 0) * rate : land.rateType === 'Per Hour' ? (Number(land.hours) || 0) * rate : rate;
   }, [land]);
+  const applySaved = change => setData(current => current?.season.id === seasonId ? applyCropChange(current, change.kind, change.record, change.deletedId) : current);
   const save = async (event, endpoint, payload, reset, id = null) => {
     event.preventDefault(); setSaving(true);
     try {
-      if (id) await api.put(`/crops/${seasonId}/${endpoint}/${id}`, payload);
-      else await api.post(`/crops/${seasonId}/${endpoint}`, payload);
-      toast.success(id ? 'Record updated' : 'Record saved'); reset(); setEditingId(null); await load();
+      const response = id ? await api.put(`/crops/${seasonId}/${endpoint}/${id}`, payload) : await api.post(`/crops/${seasonId}/${endpoint}`, payload);
+      applySaved({ kind: endpoint, record: response.data[({ activities: 'activity', yields: 'yield', sales: 'sale' })[endpoint]] });
+      toast.success(id ? 'Record updated' : 'Record saved'); reset(); setEditingId(null);
     } catch (err) { Swal.fire({ icon: 'error', title: 'Could not save record', text: err.response?.data?.message || err.message, confirmButtonColor: '#001e00' }); }
     finally { setSaving(false); }
   };
   const deleteRecord = async (kind, id) => {
     const answer = await Swal.fire({ title: 'Delete this record?', text: 'This cannot be undone.', icon: 'warning', showCancelButton: true, confirmButtonColor: '#b91c1c', cancelButtonColor: '#001e00' });
     if (!answer.isConfirmed) return;
-    try { await api.delete(`/crops/${seasonId}/${kind}/${id}`); toast.success('Record deleted'); load(); } catch (err) { toast.error(err.response?.data?.message || err.message); }
+    try { await api.delete(`/crops/${seasonId}/${kind}/${id}`); applySaved({ kind, deletedId: id }); toast.success('Record deleted'); } catch (err) { toast.error(err.response?.data?.message || err.message); }
   };
   const [saleEditingId, setSaleEditingId] = useState(null);
   const startEditSale = row => {
@@ -109,10 +111,10 @@ export default function CropDashboard() {
         <StageHistory title="Land preparation history" rows={landRecords} renderSubtitle={row => `${row.details?.totalArea || 0} ${row.details?.areaUnit || ''}`} renderBreakdown={row => `${row.details?.rateType || 'Fixed Price'} / Rate: ${money(row.details?.rate)}`} onView={viewLand} onEdit={startEditLand} onDelete={id => deleteRecord('activities', id)} emptyMessage="No land preparation records yet." />
       </div>
     </div> : null}
-    {tab === 'Seeding' ? <SeedingActivity seasonId={seasonId} activities={activities} acres={summary.acres} onSaved={load} /> : null}
-    {tab === 'Fertilizer' ? <FertilizerActivity seasonId={seasonId} activities={activities} summary={summary.fertilizer} acres={summary.acres} onSaved={load} /> : null}
-    {tab === 'Spray' ? <SprayActivity seasonId={seasonId} activities={activities} summary={summary.spray} acres={summary.acres} onSaved={load} /> : null}
-    {tab === 'Pesticide' ? <PesticideActivity seasonId={seasonId} activities={activities} summary={summary.pesticide} acres={summary.acres} onSaved={load} /> : null}
+    {tab === 'Seeding' ? <SeedingActivity seasonId={seasonId} activities={activities} acres={summary.acres} onSaved={applySaved} /> : null}
+    {tab === 'Fertilizer' ? <FertilizerActivity seasonId={seasonId} activities={activities} summary={summary.fertilizer} acres={summary.acres} onSaved={applySaved} /> : null}
+    {tab === 'Spray' ? <SprayActivity seasonId={seasonId} activities={activities} summary={summary.spray} acres={summary.acres} onSaved={applySaved} /> : null}
+    {tab === 'Pesticide' ? <PesticideActivity seasonId={seasonId} activities={activities} summary={summary.pesticide} acres={summary.acres} onSaved={applySaved} /> : null}
     {tab === 'Activities' ? <div className="crop-stage-screen">
       <StageSummary title="Crop activities & expenses" value={money(otherRecords.reduce((sum, row) => sum + Number(row.totalCost || 0), 0))} badge={`${otherRecords.length} entries logged`} />
       <div className="crop-stage-columns"><StageForm title="Quick Activity Log" onSubmit={event => save(event, 'activities', { ...generic, details: {} }, () => setGeneric(genericBlank))}>
@@ -122,7 +124,7 @@ export default function CropDashboard() {
         <details className="crop-stage-extras"><summary>Additional notes</summary><Textarea label="Notes" rows="2" value={generic.notes} onChange={change(setGeneric)('notes')} /></details><StageSave saving={saving} total={generic.totalCost} label="Activity" />
       </StageForm><StageHistory title="Past activity history" rows={otherRecords} renderSubtitle={row => row.type} renderBreakdown={row => `${row.quantity || 0} ${row.unit || ''}`} onDelete={id => deleteRecord('activities', id)} emptyMessage="No activity records yet." /></div>
     </div> : null}
-    {tab === 'Harvesting' ? <HarvestingActivity seasonId={seasonId} yields={yields} summary={summary} onSaved={load} /> : null}
+    {tab === 'Harvesting' ? <HarvestingActivity seasonId={seasonId} yields={yields} summary={summary} onSaved={applySaved} /> : null}
     {tab === 'Sales' ? (() => {
       const { totalKg, kaatKg, finalKg, finalQty } = calcKaat(saleForm.quantitySold, saleForm.unit, saleForm.weightPerBag, saleForm.applyKaat, saleForm.kaatDeductionKg, saleForm.kaatPerKg);
       const grossAmount = finalQty * (Number(saleForm.ratePerUnit) || 0);

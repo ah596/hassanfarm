@@ -39,7 +39,7 @@ export const updateFeed = asyncHandler(async (req, res) => {
   if (existing.data().userId && existing.data().userId !== req.user.uid) throw new AppError('Not authorized', 403);
   const payload = feedSchema.partial().parse(req.body);
   await collectionRefs.feed().doc(req.params.id).set(payload, { merge: true });
-  const updated = await collectionRefs.feed().doc(req.params.id).get();
+  const updated = { id: existing.id, data: () => ({ ...existing.data(), ...payload }) };
   res.json({ message: 'Feed updated', feed: toDoc(updated) });
 });
 

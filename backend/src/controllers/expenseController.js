@@ -44,7 +44,7 @@ export const updateExpense = asyncHandler(async (req, res) => {
   if (existing.data().userId && existing.data().userId !== req.user.uid) throw new AppError('Not authorized', 403);
   const payload = expenseSchema.partial().parse(req.body);
   await collectionRefs.expenses().doc(req.params.id).set(payload, { merge: true });
-  const updated = await collectionRefs.expenses().doc(req.params.id).get();
+  const updated = { id: existing.id, data: () => ({ ...existing.data(), ...payload }) };
   res.json({ message: 'Expense updated', expense: toDoc(updated) });
 });
 

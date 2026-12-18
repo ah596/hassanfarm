@@ -138,26 +138,37 @@ export const cropSaleSchema = z.object({
   notes: z.string().optional().nullable()
 });
 
+const dairyDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}, 'Choose a valid calendar date');
+
+const dairyNumber = (max, decimals) => z.union([z.number(), z.string().trim().min(1)])
+  .pipe(z.coerce.number().finite().min(0).max(max).multipleOf(10 ** -decimals));
+
 export const milkSupplierSchema = z.object({
   name: z.string().trim().min(1).max(120),
   phone: z.string().trim().max(40).optional().nullable(),
   address: z.string().trim().max(300).optional().nullable(),
-  startDate: z.string().optional().nullable(),
-  ratePerKg: z.coerce.number().min(0).optional().default(0),
+  startDate: z.union([dairyDateSchema, z.literal('')]).optional().nullable(),
+  ratePerKg: dairyNumber(1000000, 2).optional().default(0),
   status: z.enum(['Active', 'Inactive']).default('Active'),
   notes: z.string().optional().nullable()
 });
 
 export const milkEntrySchema = z.object({
-  date: z.string().min(1),
-  quantityKg: z.coerce.number().min(0),
-  ratePerKg: z.coerce.number().min(0).optional(),
+  entryId: z.string().min(1).optional(),
+  createOnly: z.boolean().optional(),
+  date: dairyDateSchema,
+  quantityKg: dairyNumber(1000000, 3),
+  ratePerKg: dairyNumber(1000000, 2).optional(),
   notes: z.string().optional().nullable()
 });
 
 export const milkPaymentSchema = z.object({
-  month: z.string().regex(/^\d{4}-\d{2}$/),
-  amountPaid: z.coerce.number().min(0),
-  paymentDate: z.string().optional().nullable(),
+  requestId: z.string().min(16).max(128).regex(/^[a-zA-Z0-9_-]+$/).optional(),
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  amountPaid: dairyNumber(1000000000000, 2).refine(value => value > 0, 'Payment must be greater than zero'),
+  paymentDate: dairyDateSchema.optional().nullable(),
   notes: z.string().optional().nullable()
 });

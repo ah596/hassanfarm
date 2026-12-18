@@ -17,11 +17,12 @@ function CropIcon({ name }) {
 export default function Crops() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [seasons, setSeasons] = useState([]); const [loading, setLoading] = useState(true); const [form, setForm] = useState(blank('')); const [saving, setSaving] = useState(false);
+  const [initialData] = useState(() => api.peek('/crops'));
+  const [seasons, setSeasons] = useState(initialData?.seasons || []); const [loading, setLoading] = useState(!initialData); const [form, setForm] = useState(blank('')); const [saving, setSaving] = useState(false);
   const selected = searchParams.get('new') || '';
   const [sortOrder, setSortOrder] = useState('recent');
   const sortedSeasons = useMemo(() => [...seasons].sort((a, b) => sortOrder === 'name' ? a.cropName.localeCompare(b.cropName) : String(b.createdAt || '').localeCompare(String(a.createdAt || ''))), [seasons, sortOrder]);
-  const load = async () => { setLoading(true); try { setSeasons((await api.get('/crops')).data.seasons); } catch (err) { toast.error(err.response?.data?.message || err.message); } finally { setLoading(false); } };
+  const load = async () => { const hasSnapshot = Boolean(api.peek('/crops')); setLoading(!hasSnapshot); try { setSeasons((await api.get('/crops', { showLoader: !hasSnapshot })).data.seasons); } catch (err) { toast.error(err.response?.data?.message || err.message); } finally { setLoading(false); } };
   useEffect(() => { load(); }, []);
   const counts = useMemo(() => seasons.reduce((map, item) => ({ ...map, [item.cropName]: (map[item.cropName] || 0) + 1 }), {}), [seasons]);
   const field = key => event => setForm(value => ({ ...value, [key]: event.target.value }));

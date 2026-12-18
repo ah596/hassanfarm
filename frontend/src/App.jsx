@@ -1,34 +1,36 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppLayout } from './components/Layout';
 import Login from './pages/Login';
 import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import Animals from './pages/Animals';
-import AddAnimal from './pages/AddAnimal';
-import AnimalDetails from './pages/AnimalDetails';
-import Expenses from './pages/Expenses';
-import Feed from './pages/Feed';
-import Medicine from './pages/Medicine';
-import Sales from './pages/Sales';
-import ProfitCalculator from './pages/ProfitCalculator';
-import Reports from './pages/Reports';
-import Settings from './pages/Settings';
-import Pregnancy from './pages/Pregnancy';
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Animals = lazy(() => import('./pages/Animals'));
+const AddAnimal = lazy(() => import('./pages/AddAnimal'));
+const AnimalDetails = lazy(() => import('./pages/AnimalDetails'));
+const Expenses = lazy(() => import('./pages/Expenses'));
+const Feed = lazy(() => import('./pages/Feed'));
+const Medicine = lazy(() => import('./pages/Medicine'));
+const Sales = lazy(() => import('./pages/Sales'));
+const ProfitCalculator = lazy(() => import('./pages/ProfitCalculator'));
+const Reports = lazy(() => import('./pages/Reports'));
+const Settings = lazy(() => import('./pages/Settings'));
+const Pregnancy = lazy(() => import('./pages/Pregnancy'));
 import ModuleSelect from './pages/ModuleSelect';
-import Crops from './pages/Crops';
-import CropDashboard from './pages/CropDashboard';
-import CropReports from './pages/CropReports';
-import Dairy from './pages/Dairy';
-import DairySupplier from './pages/DairySupplier';
+const Crops = lazy(() => import('./pages/Crops'));
+const CropDashboard = lazy(() => import('./pages/CropDashboard'));
+const CropReports = lazy(() => import('./pages/CropReports'));
+const Dairy = lazy(() => import('./pages/Dairy'));
+const DairySupplier = lazy(() => import('./pages/DairySupplier'));
 import CowLoader from './components/CowLoader';
 
 function Protected({ children }) {
-  const { user, loading } = useAuth();
+  const { user, loading, startupError, retryStartup, logout } = useAuth();
   const location = useLocation();
   if (loading && (location.pathname === '/farm' || location.pathname.startsWith('/farm/'))) return <CowLoader label="Loading Farm..." fullPage />;
-  if (loading) return <div className="p-10 text-center text-[#B3B3B3]">Loading session...</div>;
+  if (loading) return <div className="p-10 text-center text-[#304f41]" role="status">Preparing your modules...</div>;
   if (!user) return <Navigate to="/login" replace />;
+  if (startupError) return <div className="p-10 text-center"><p role="alert">{startupError}</p><button className="m-3 rounded-lg bg-[#083c2f] px-5 py-2 text-white" onClick={retryStartup}>Retry</button><button onClick={logout}>Sign out</button></div>;
   return children;
 }
 
@@ -40,7 +42,7 @@ function HomeRedirect() {
 export default function App() {
   return (
     <AuthProvider>
-      <Routes>
+      <Suspense fallback={<CowLoader label="Loading..." fullPage />}><Routes>
         <Route path="/" element={<Protected><ModuleSelect /></Protected>} />
         <Route path="/farm" element={<Protected><AppLayout /></Protected>}>
           <Route index element={<Dashboard />} />
@@ -68,7 +70,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="*" element={<HomeRedirect />} />
-      </Routes>
+      </Routes></Suspense>
     </AuthProvider>
   );
 }

@@ -4,11 +4,11 @@ import { buildSummary, monthKey, toNumber } from '../utils/calculations.js';
 
 async function fetchAll(userId) {
   const [animals, expenses, feed, medicine, sales] = await Promise.all([
-    collectionRefs.animals().where('userId', '==', userId).get(),
-    collectionRefs.expenses().where('userId', '==', userId).get(),
-    collectionRefs.feed().where('userId', '==', userId).get(),
-    collectionRefs.medicine().where('userId', '==', userId).get(),
-    collectionRefs.sales().where('userId', '==', userId).get()
+    collectionRefs.animals().where('userId', '==', userId).select('animalId', 'type', 'gender', 'status', 'purchasePrice', 'purchaseDate').get(),
+    collectionRefs.expenses().where('userId', '==', userId).select('animalId', 'category', 'amount', 'date').get(),
+    collectionRefs.feed().where('userId', '==', userId).select('animalId', 'category', 'amount', 'totalCost', 'date').get(),
+    collectionRefs.medicine().where('userId', '==', userId).select('animalId', 'category', 'amount', 'cost', 'date').get(),
+    collectionRefs.sales().where('userId', '==', userId).select('animalId', 'salePrice', 'saleDate').get()
   ]);
 
   return {
@@ -20,8 +20,8 @@ async function fetchAll(userId) {
   };
 }
 
-export const getDashboard = asyncHandler(async (req, res) => {
-  const data = await fetchAll(req.user.uid);
+export async function loadDashboard(userId) {
+  const data = await fetchAll(userId);
   const summary = buildSummary(data.animals, data.expenses, data.sales, data.feed, data.medicine);
 
   const buckets = {
@@ -85,8 +85,11 @@ export const getDashboard = asyncHandler(async (req, res) => {
     buckets.monthlyProfit[key] = values.sales - (values.purchases + values.expenses + values.feed + values.medicine);
   }
 
-  res.json({
-    summary,
+  const { animalFinancials, animalById, ...totals } = summary;
+  return {
+    summary: totals,
     charts: buckets
-  });
-});
+  };
+}
+
+export const getDashboard = asyncHandler(async (req, res) => res.json(await loadDashboard(req.user.uid)));

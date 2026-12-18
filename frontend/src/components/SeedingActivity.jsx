@@ -19,10 +19,10 @@ export default function SeedingActivity({ seasonId, activities, acres, onSaved }
     event.preventDefault(); setSaving(true);
     const payload = { ...form, type: 'Seed / Sowing', details: rows.find(row => row.id === editingId)?.details || {} };
     try {
-      if (editingId) await api.put(`/crops/${seasonId}/activities/${editingId}`, payload);
-      else await api.post(`/crops/${seasonId}/activities`, payload);
+      let response; if (editingId) response = await api.put(`/crops/${seasonId}/activities/${editingId}`, payload);
+      else response = await api.post(`/crops/${seasonId}/activities`, payload);
       toast.success(editingId ? 'Seeding entry updated' : 'Seeding entry saved');
-      reset(); await onSaved();
+      reset(); onSaved({ kind: 'activities', record: response.data.activity });
     } catch (err) { Swal.fire({ icon: 'error', title: 'Could not save seeding entry', text: err.response?.data?.message || err.message, confirmButtonColor: '#305d28' }); }
     finally { setSaving(false); }
   };
@@ -33,7 +33,7 @@ export default function SeedingActivity({ seasonId, activities, acres, onSaved }
   const remove = async id => {
     const answer = await Swal.fire({ title: 'Delete seeding entry?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#b91c1c', cancelButtonColor: '#305d28' });
     if (!answer.isConfirmed) return;
-    try { await api.delete(`/crops/${seasonId}/activities/${id}`); if (editingId === id) reset(); toast.success('Seeding entry deleted'); await onSaved(); }
+    try { await api.delete(`/crops/${seasonId}/activities/${id}`); if (editingId === id) reset(); toast.success('Seeding entry deleted'); onSaved({ kind: 'activities', deletedId: id }); }
     catch (err) { toast.error(err.response?.data?.message || err.message); }
   };
   return <div className="crop-stage-screen">
