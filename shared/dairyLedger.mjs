@@ -29,7 +29,13 @@ export function supplierSummary(supplier, entries, month, payments = [], today =
   const rangeStart = [joined > start ? joined : start, list[0]?.date].filter(Boolean).sort()[0];
   const entriesByDate = new Map();
   for (const item of list) entriesByDate.set(item.date, [...(entriesByDate.get(item.date) || []), item]);
-  const currentEnd = [end < today ? end : today, list.at(-1)?.date].filter(Boolean).sort().at(-1);
+  const inactiveEnd = supplier.status === 'Inactive' && supplier.inactiveFrom
+    ? new Date(`${supplier.inactiveFrom}T00:00:00Z`)
+    : null;
+  if (inactiveEnd) inactiveEnd.setUTCDate(inactiveEnd.getUTCDate() - 1);
+  const collectionEnd = [end, today, inactiveEnd?.toISOString().slice(0, 10)].filter(Boolean).sort()[0];
+  // Historical saved rows remain visible even if an inactive cutoff was added later.
+  const currentEnd = [collectionEnd, list.at(-1)?.date].filter(Boolean).sort().at(-1);
   const calendar = [];
   for (const day = new Date(`${rangeStart}T00:00:00Z`); day.toISOString().slice(0, 10) <= currentEnd; day.setUTCDate(day.getUTCDate() + 1)) {
     const date = day.toISOString().slice(0, 10);

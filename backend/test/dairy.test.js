@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { collectionRefs } from '../src/services/firestore.js';
-import { getSupplier, saveEntry, listSuppliers, savePayment, deleteEntry, updateSupplier, deleteSupplier, updatePayment, deletePayment } from '../src/controllers/dairyController.js';
+import { createSupplier, getSupplier, saveEntry, listSuppliers, savePayment, deleteEntry, updateSupplier, deleteSupplier, updatePayment, deletePayment } from '../src/controllers/dairyController.js';
 import { milkEntrySchema, milkPaymentSchema } from '../src/utils/validators.js';
 
 const invoke = (handler, extra = {}) => new Promise((resolve, reject) => {
@@ -136,6 +136,8 @@ test('Simultaneous saves and a later edit keep one daily collection and one amou
   assert.equal(result.entries[0].notes, 'Retain this note');
   await invoke(deleteEntry, { params: { supplierId: 's1', entryId: first.entry.id } });
   assert.equal((await invoke(getSupplier)).monthly.totalAmount, 0);
+  assert.ok(writes.records.milkEntries[0].deletedAt, 'The original financial record must remain for audit');
+  assert.equal(writes.records.milkEntries[0].deletedBy, 'owner');
 });
 
 test('Retried payment counts once, while a distinct partial payment also counts', async t => {
@@ -174,6 +176,70 @@ test('A supplier rate change retains the original rate for older collections', a
   await invoke(updateSupplier, { body: { ratePerKg: 300 } });
   const { entry } = await invoke(saveEntry, { body: { date: '2024-02-29', quantityKg: 1 } });
   assert.equal(entry.ratePerKg, 200);
+});
+
+test('Inactive suppliers reject milk collection but still allow balance payments', async t => {
+  fixture(t, { supplier: { status: 'Inactive', inactiveFrom: '2024-02-20' } });
+  await assert.rejects(
+    invoke(saveEntry, { body: { date: '2024-02-19', quantityKg: 1 } }),
+    error => error.statusCode === 409
+  );
+  const { payment } = await invoke(savePayment, { body: { month: '2024-02', amountPaid: 10, paymentDate: '2024-02-20' } });
+  assert.equal(payment.amountPaid, 10);
+});
+
+test('Legacy inactive suppliers receive a persistent cutoff on their first directory load', async t => {
+  const writes = fixture(t, { supplier: { status: 'Inactive', inactiveFrom: undefined } });
+  const result = await invoke(listSuppliers);
+  assert.match(result.suppliers[0].inactiveFrom, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(writes.records.milkSuppliers[0].inactiveFrom, result.suppliers[0].inactiveFrom);
+});
+
+test('Deleting a supplier with an unsettled balance is rejected', async t => {
+  fixture(t, { entries: [{ id: 'e1', userId: 'owner', supplierId: 's1', date: '2024-02-01', quantityKg: 1, amount: 200 }] });
+  await assert.rejects(invoke(deleteSupplier), error => error.statusCode === 409);
+  assert.equal((await invoke(listSuppliers)).suppliers.length, 1);
+});
+
+test('Active suppliers require a positive rate before milk can be collected', async t => {
+  fixture(t, { supplier: { ratePerKg: 0 } });
+  await assert.rejects(
+    invoke(saveEntry, { body: { date: '2024-02-29', quantityKg: 1 } }),
+    error => error.statusCode === 400
+  );
+});
+
+test('Active supplier setup rejects a zero milk rate while inactive setup may keep it', async t => {
+  fixture(t);
+  await assert.rejects(
+    invoke(createSupplier, { body: { name: 'New supplier', ratePerKg: 0, status: 'Active' } }),
+    error => error.statusCode === 400
+  );
+  await assert.rejects(invoke(updateSupplier, { body: { ratePerKg: 0 } }), error => error.statusCode === 400);
+  const inactive = await invoke(updateSupplier, { body: { status: 'Inactive', ratePerKg: 0 } });
+  assert.equal(inactive.supplier.ratePerKg, 0);
+});
+
+test('Status changes record an inactive cutoff and clear it on reactivation', async t => {
+  const writes = fixture(t, { supplier: { status: 'Active', rateHistory: [{ rate: 200, effectiveDate: '2024-02-01' }] } });
+  const inactive = await invoke(updateSupplier, { body: { status: 'Inactive' } });
+  assert.ok(inactive.supplier.inactiveFrom);
+  const active = await invoke(updateSupplier, { body: { status: 'Active' } });
+  assert.equal(active.supplier.inactiveFrom, null);
+  assert.ok(writes.length >= 2);
+});
+
+test('Multiple rate changes on one day replace the same rate-history point', async t => {
+  fixture(t, { supplier: { status: 'Active', rateHistory: [{ rate: 200, effectiveDate: '2024-02-01' }] } });
+  await invoke(updateSupplier, { body: { ratePerKg: 250 } });
+  const changed = await invoke(updateSupplier, { body: { ratePerKg: 300 } });
+  assert.equal(changed.supplier.rateHistory.filter(item => item.effectiveDate === changed.supplier.rateHistory.at(-1).effectiveDate).length, 1);
+  assert.equal(changed.supplier.rateHistory.at(-1).rate, 300);
+});
+
+test('Supplier start date cannot move after an existing milk record', async t => {
+  fixture(t, { entries: [{ id: 'e1', userId: 'owner', supplierId: 's1', date: '2024-02-05', quantityKg: 1, amount: 200 }] });
+  await assert.rejects(invoke(updateSupplier, { body: { startDate: '2024-02-10' } }), error => error.statusCode === 409);
 });
 
 

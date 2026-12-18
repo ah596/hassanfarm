@@ -58,6 +58,14 @@ test('Collection days count unique positive days; today stays Pending until rece
   assert.equal(summary('2024-04').calendar.length, 0);
 });
 
+test('Inactive suppliers stop accumulating Naga days from their inactive date', () => {
+  const result = summary('2024-03', [], [], {
+    startDate: '2024-03-01', status: 'Inactive', inactiveFrom: '2024-03-10'
+  });
+  assert.equal(result.calendar.at(-1).date, '2024-03-09');
+  assert.equal(result.nagaDays, 9);
+});
+
 test('Pakistan midnight selects the correct day and month even on a UTC server', () => {
   assert.equal(dairyToday(new Date('2024-02-29T19:01:00Z')), '2024-03-01');
   assert.equal(dairyToday(new Date('2024-02-29T18:59:00Z')), '2024-02-29');
