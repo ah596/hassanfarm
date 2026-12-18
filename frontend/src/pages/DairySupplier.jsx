@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { dairyToday, milkAmount, milkRate } from '../../../shared/dairy.mjs';
 import { Button, Card, Input, LoadingState, Textarea } from '../components/ui';
 import DairyCalendar from '../components/DairyCalendar';
+import DairyPrimaryLayout from '../components/DairyPrimaryLayout';
 import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
 
@@ -152,33 +153,37 @@ export default function DairySupplier() {
         <button type="button" disabled={saving || savingPayment} onClick={() => setMonth(shiftMonth(month, 1))}>Next</button>
       </div>
     </div>
-    <div className="dairy-summary-strip">
-      <div><span>Total milk</span><strong>{monthly.totalMilk.toLocaleString()} kg</strong></div>
-      <div><span>Total amount</span><strong>{money(monthly.totalAmount)}</strong></div>
-      <div><span>Received days</span><strong>{monthly.receivedDays}</strong></div>
-      <div><span>Naga days</span><strong>{monthly.nagaDays}</strong></div>
-    </div>
-    <DairyCalendar month={month} rows={monthly.calendar} today={dateToday()} startDate={monthly.startDate} canCollectMilk={canCollectMilk} selectedDate={editEntry ? date : null} onSelect={selectCalendarDay} />
+    <DairyPrimaryLayout
+      main={<>
+        <div className="dairy-summary-strip">
+          <div><span>Total milk</span><strong>{monthly.totalMilk.toLocaleString()} kg</strong></div>
+          <div><span>Total amount</span><strong>{money(monthly.totalAmount)}</strong></div>
+          <div><span>Received days</span><strong>{monthly.receivedDays}</strong></div>
+          <div><span>Naga days</span><strong>{monthly.nagaDays}</strong></div>
+        </div>
+        <DairyCalendar month={month} rows={monthly.calendar} today={dateToday()} startDate={monthly.startDate} canCollectMilk={canCollectMilk} selectedDate={editEntry ? date : null} onSelect={selectCalendarDay} />
+      </>}
+      statement={<Card className="dairy-statement-card"><form id="dairy-payment-form" className="grid gap-3" onSubmit={savePayment}>
+        <div className="text-lg font-bold">{editingPayment ? 'Edit payment' : 'Monthly statement'}</div>
+        <div className="grid grid-cols-[1fr_auto] gap-2 text-sm">
+          <span>{monthly.payment.openingBalance < 0 ? 'Opening advance' : 'Opening remaining'}</span><b>{money(Math.abs(monthly.payment.openingBalance || 0))}</b>
+          <span>Milk amount this month</span><b>{money(monthly.totalAmount)}</b>
+          <span>Payable after opening balance</span><b>{money(monthly.payment.totalPayable)}</b>
+          <span>Payments for this month</span><b>{money(monthly.payment.amountPaid)}</b>
+          <span>{advance ? 'Advance carried forward' : 'Remaining carried forward'}</span><b>{money(advance || remaining)}</b>
+        </div>
+        <div className="text-sm font-semibold">{monthly.payment.status}</div>
+        <p className="text-sm text-[#3a8a3a]">Payment applies to {titleMonth}. Extra payment becomes advance.</p>
+        <Input label="Payment date" type="date" max={dateToday()} value={paymentDate} onChange={e => setPaymentDate(e.target.value)} required disabled={savingPayment} />
+        <Input label="Amount paid (Rs.)" type="number" min="0.01" step="0.01" value={payment} onChange={e => setPayment(e.target.value)} required disabled={savingPayment} />
+        <Button type="submit" disabled={savingPayment || saving || month > currentMonth()}>{savingPayment ? 'Saving...' : editingPayment ? 'Update payment' : 'Save payment'}</Button>{editingPayment ? <Button type="button" variant="secondary" disabled={savingPayment} onClick={() => { setEditingPayment(null); setPayment(''); setPaymentDate(dateToday()); }}>Cancel edit</Button> : null}
+      </form>
+      {account ? <p className="mt-4 border-t pt-3 text-sm font-semibold">All months: {account.balance < 0 ? 'Advance' : 'Remaining'} {money(Math.abs(account.balance))}</p> : null}
+      </Card>}
+    />
     <div className="dairy-detail-actions grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
       {editEntry ? <Card><form id="dairy-entry-form" className="grid gap-4" onSubmit={saveEntry}><div className="text-lg font-bold">{existingEntry ? 'Edit milk entry' : 'Add milk entry'}</div><Input label="Date" type="date" max={dateToday()} value={date} disabled required /><Input label="Milk quantity (Kg)" type="number" min="0" max="1000000" step="0.001" value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="e.g. 1.25" required /><div className="rounded-xl bg-[#f0faf0] p-3 text-sm">Rate: <b>{money(entryRate)} / Kg</b><br />Daily amount: <b>{money(milkAmount(Number(quantity) || 0, entryRate))}</b></div><Textarea label="Notes" rows="2" value={notes} onChange={e => setNotes(e.target.value)} /><div className="flex flex-col gap-2 sm:flex-row"><Button className="w-full sm:w-auto" type="submit" disabled={saving}>{saving ? 'Saving...' : existingEntry ? 'Update entry' : 'Save milk'}</Button><Button className="w-full sm:w-auto" type="button" variant="secondary" onClick={resetForm}>Cancel</Button>{existingEntry ? <Button className="w-full sm:w-auto" type="button" variant="danger" disabled={saving || savingPayment} onClick={() => remove(existingEntry.id)}>Delete</Button> : null}</div></form></Card> : null}
       {!canCollectMilk && !editEntry ? <Card><div className="text-lg font-bold">Milk collection paused</div><p className="mt-2 text-sm text-[#3a8a3a]">This supplier is inactive. Payments and previous record corrections remain available.</p></Card> : null}
-        <Card><form id="dairy-payment-form" className="grid gap-3" onSubmit={savePayment}>
-          <div className="text-lg font-bold">{editingPayment ? 'Edit payment' : 'Monthly payment'}</div>
-          <div className="grid grid-cols-[1fr_auto] gap-2 text-sm">
-            <span>{monthly.payment.openingBalance < 0 ? 'Opening advance' : 'Opening remaining'}</span><b>{money(Math.abs(monthly.payment.openingBalance || 0))}</b>
-            <span>Milk amount this month</span><b>{money(monthly.totalAmount)}</b>
-            <span>Payable after opening balance</span><b>{money(monthly.payment.totalPayable)}</b>
-            <span>Payments for this month</span><b>{money(monthly.payment.amountPaid)}</b>
-            <span>{advance ? 'Advance carried forward' : 'Remaining carried forward'}</span><b>{money(advance || remaining)}</b>
-          </div>
-          <div className="text-sm font-semibold">{monthly.payment.status}</div>
-          <p className="text-sm text-[#3a8a3a]">Payment applies to {titleMonth}. Extra payment becomes advance.</p>
-          <Input label="Payment date" type="date" max={dateToday()} value={paymentDate} onChange={e => setPaymentDate(e.target.value)} required disabled={savingPayment} />
-          <Input label="Amount paid (Rs.)" type="number" min="0.01" step="0.01" value={payment} onChange={e => setPayment(e.target.value)} required disabled={savingPayment} />
-          <Button type="submit" disabled={savingPayment || saving || month > currentMonth()}>{savingPayment ? 'Saving...' : editingPayment ? 'Update payment' : 'Save payment'}</Button>{editingPayment ? <Button type="button" variant="secondary" disabled={savingPayment} onClick={() => { setEditingPayment(null); setPayment(''); setPaymentDate(dateToday()); }}>Cancel edit</Button> : null}
-        </form>
-        {account ? <p className="mt-4 border-t pt-3 text-sm font-semibold">All months: {account.balance < 0 ? 'Advance' : 'Remaining'} {money(Math.abs(account.balance))}</p> : null}
-        </Card>
         <Card><div className="mb-3 text-lg font-bold">Payment history</div>
           {monthly.payments?.length ? <div className="space-y-3">{monthly.payments.map(row => <div key={row.id} className="rounded-xl border border-[#d6f0d6] p-3">
             <div className="flex items-center justify-between gap-3 text-sm"><span>{row.paymentDate || row.createdAt?.slice(0, 10) || '-'}</span><b>{money(row.amountPaid)}</b></div>

@@ -220,6 +220,10 @@ body:has(.dairy-side-actions) .mb-6.flex > div:last-child {
 .dairy-summary-strip > div:last-child { border-right: 0; }
 .dairy-summary-strip span { display: block; color: #74817b; font-size: 12px; }
 .dairy-summary-strip strong { display: block; margin-top: 5px; color: #14251e; font-size: 20px; line-height: 1.2; font-weight: 800; overflow-wrap: anywhere; }
+.dairy-primary-layout { display: grid; gap: 20px; align-items: start; }
+.dairy-primary-main { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
+.dairy-statement-column { min-width: 0; }
+.dairy-statement-card { width: 100%; }
 .dairy-calendar-card { min-width: 0; padding: 18px; border: 1px solid #d6dfda; border-radius: 12px; background: #fff; box-shadow: 0 2px 7px rgba(21,48,34,.05); }
 .dairy-calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 15px; }
 .dairy-calendar-heading h3 { color: #14251e; font-size: 17px; line-height: 1.25; font-weight: 800; }
@@ -248,6 +252,10 @@ body:has(.dairy-side-actions) .mb-6.flex > div:last-child {
 .dairy-calendar-day.future { border-color: #e7ece9; background: #fbfcfb; color: #9aa59f; }
 .dairy-calendar-day.selected { border-color: #175b35; box-shadow: 0 0 0 2px rgba(23,91,53,.15); }
 .dairy-detail-actions > .glass { align-self: start; }
+
+@media (min-width: 1100px) {
+  .dairy-primary-layout { grid-template-columns: minmax(0,2fr) minmax(320px,.9fr); }
+}
 
 .scrollbar::-webkit-scrollbar {
   width: 6px;
