@@ -135,6 +135,7 @@ export const savePayment = asyncHandler(async (req, res) => {
       const saved = (await ref.get()).data();
       if (saved.deletedAt) throw new AppError('This payment was deleted. Start a new payment to record another amount.', 409);
       if (['amountPaid', 'month', 'paymentDate', 'notes'].some(key => (saved[key] ?? '') !== (doc[key] ?? ''))) throw new AppError('This payment request was already used with different details', 409);
+      if ((saved.paymentType ?? 'advance') !== (doc.paymentType ?? 'advance')) throw new AppError('This payment request was already used with a different payment type', 409);
       return res.json({ payment: { id: ref.id, ...saved } });
     }
   } else await ref.set(doc);

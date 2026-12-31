@@ -17,3 +17,12 @@ test('An uncertain payment reuses its request ID after retry and reload; a succe
   assert.notEqual(reloaded.body(payload).requestId, firstId);
   assert.notEqual(reloaded.body({ ...payload, amountPaid: 200 }).requestId, firstId);
 });
+
+test('Payment retries keep the selected type associated with the request ID', () => {
+  let next = 0;
+  const attempt = createPaymentAttempt({}, 'owner:supplier', () => `request-${++next}`);
+  const payload = { month: '2024-02', amountPaid: 100, paymentDate: '2024-03-01' };
+  const payable = attempt.body({ ...payload, paymentType: 'payable' });
+  assert.equal(attempt.body({ ...payload, paymentType: 'payable' }).requestId, payable.requestId);
+  assert.notEqual(attempt.body({ ...payload, paymentType: 'advance' }).requestId, payable.requestId);
+});

@@ -79,3 +79,11 @@ test('Future months do not alter an earlier statement and late payment allocatio
   assert.equal(result.payment.amountPaid, 200);
   assert.equal(result.payment.remaining, 300);
 });
+
+test('All months totals end at the selected month and include earlier payments', () => {
+  const result = summary('2024-02', [entry('2024-01-02', 100, 2), entry('2024-02-05', 50, 1), entry('2024-03-01', 400, 8)], [
+    payment('2024-01', 120), payment('2024-02', 20), payment('2024-03', 60)
+  ]);
+  assert.deepEqual(result.totalsThroughMonth, { totalMilk: 3, totalAmount: 150, amountPaid: 140 });
+  assert.equal(result.payment.balance, 10);
+});

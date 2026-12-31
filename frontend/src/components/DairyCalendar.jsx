@@ -2,7 +2,7 @@ import { buildDairyCalendar } from '../lib/dairyCalendar';
 
 const statusClass = status => status === 'Received' ? 'received' : status === 'Naga' ? 'naga' : status === 'Pending' ? 'pending' : 'neutral';
 
-export default function DairyCalendar({ month, rows, today, startDate, canCollectMilk, selectedDate, onSelect }) {
+export default function DairyCalendar({ month, rows, today, canCollectMilk, busy, onSelect }) {
   const calendar = buildDairyCalendar(month, rows, today);
 
   return <section className="dairy-calendar-card">
@@ -14,32 +14,30 @@ export default function DairyCalendar({ month, rows, today, startDate, canCollec
         <span><i className="pending" />Pending</span>
       </div>
     </div>
-    <div className="dairy-calendar-scroll">
-      <div className="dairy-calendar-shell">
-        <div className="dairy-calendar-weekdays">
-          {calendar.weekdays.map(day => <span key={day}>{day}</span>)}
-        </div>
-        <div className="dairy-calendar-grid">
-          {calendar.cells.map((cell, index) => {
-            if (!cell) return <span key={`blank-${index}`} className="dairy-calendar-blank" aria-hidden="true" />;
-            const existing = Boolean(cell.row?.id);
-            const beforeStart = Boolean(startDate && cell.date < startDate);
-            const selectable = !cell.isFuture && !beforeStart && (existing || canCollectMilk);
-            const label = cell.status || '';
-            return <button
-              key={cell.date}
-              type="button"
-              className={`dairy-calendar-day ${statusClass(cell.status)} ${cell.isFuture || beforeStart ? 'future' : ''} ${selectedDate === cell.date ? 'selected' : ''}`}
-              disabled={!selectable}
-              onClick={() => onSelect(cell)}
-              aria-label={`${cell.date}${label ? `, ${label}` : ''}`}
-            >
-              <strong>{cell.day}</strong>
-              {label ? <small>{label}</small> : null}
-            </button>;
-          })}
-        </div>
-      </div>
+    <div className="dairy-calendar-grid">
+      {calendar.weekdays.map(day => <span className="dairy-calendar-weekday" key={day}>{day}</span>)}
+      {calendar.cells.map((cell, index) => {
+        if (!cell) return <span key={`blank-${index}`} className="dairy-calendar-blank" aria-hidden="true" />;
+        const existing = Boolean(cell.row?.id);
+        const selectable = !busy && !cell.isFuture && (existing || (canCollectMilk && Boolean(cell.status)));
+        const label = cell.status || '';
+        const received = label === 'Received';
+        const amount = Number(cell.row?.amount || 0).toLocaleString('en-PK', { maximumFractionDigits: 2 });
+        return <button
+          key={cell.date}
+          type="button"
+          className={`dairy-calendar-day ${statusClass(cell.status)} ${!label ? 'future' : ''}`}
+          disabled={!selectable}
+          onClick={() => onSelect(cell)}
+          aria-label={`${cell.date}, ${received ? `Received, ${cell.row.quantityKg} kg, Rs. ${amount}` : label || (cell.isFuture ? 'upcoming' : 'no collection')}`}
+        >
+          <span className="dairy-calendar-day-top"><strong>{cell.day}</strong>{received && <i aria-hidden="true" />}</span>
+          {received ? <span className="dairy-calendar-amounts">
+            <span>kg <b>{cell.row.quantityKg}</b></span>
+            <span>Rs. <b>{amount}</b></span>
+          </span> : label && <small>{label}</small>}
+        </button>;
+      })}
     </div>
   </section>;
 }

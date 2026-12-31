@@ -167,6 +167,7 @@ export const milkEntrySchema = z.object({
 
 export const milkPaymentSchema = z.object({
   requestId: z.string().min(16).max(128).regex(/^[a-zA-Z0-9_-]+$/).optional(),
+  paymentType: z.enum(['advance', 'payable']).optional(),
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
   amountPaid: dairyNumber(1000000000000, 2).refine(value => value > 0, 'Payment must be greater than zero'),
   paymentDate: dairyDateSchema.optional().nullable(),

@@ -6,7 +6,10 @@ export function createPaymentAttempt(storage, storageKey, newId = paymentId) {
   try { pending = JSON.parse(storage.getItem(storageKey) || 'null'); } catch { /* Storage may be unavailable. */ }
   return {
     body(payload) {
-      const fingerprint = JSON.stringify([payload.month, Number(payload.amountPaid), payload.paymentDate, payload.notes || '']);
+      const details = [payload.month, Number(payload.amountPaid), payload.paymentDate, payload.notes || ''];
+      // Keep the original fingerprint for untyped and advance attempts across upgrades.
+      if (payload.paymentType === 'payable') details.push(payload.paymentType);
+      const fingerprint = JSON.stringify(details);
       if (pending?.fingerprint !== fingerprint) {
         pending = { fingerprint, requestId: newId() };
         try { storage.setItem(storageKey, JSON.stringify(pending)); } catch { /* Keep it in memory. */ }

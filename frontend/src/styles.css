@@ -204,57 +204,264 @@ body:has(.dairy-side-actions) .mb-6.flex > div:last-child {
   display: none;
 }
 
-/* Dairy supplier monthly calendar: light version of the reference design. */
-.dairy-supplier-page { color: #14251e; }
-.dairy-supplier-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-.dairy-supplier-header h2 { color: #14251e; font-size: 26px; line-height: 1.15; font-weight: 800; }
-.dairy-supplier-header p { margin-top: 5px; color: #6f7d76; font-size: 13px; }
-.dairy-month-switcher { display: grid; grid-template-columns: auto minmax(130px, auto) auto; align-items: center; overflow: hidden; border: 1px solid #d6dfda; border-radius: 10px; background: #fff; }
-.dairy-month-switcher button,.dairy-month-switcher strong { min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
-.dairy-month-switcher button { color: #64716b; background: #fff; }
-.dairy-month-switcher button:hover:not(:disabled) { background: #f1f6f2; color: #173a29; }
-.dairy-month-switcher button:disabled { color: #aeb7b2; cursor: default; }
-.dairy-month-switcher strong { border-inline: 1px solid #e1e7e3; color: #14251e; font-weight: 700; }
-.dairy-summary-strip { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); overflow: hidden; border: 1px solid #d6dfda; border-radius: 12px; background: #fff; }
-.dairy-summary-strip > div { min-width: 0; padding: 15px 18px; border-right: 1px solid #dfe6e2; }
-.dairy-summary-strip > div:last-child { border-right: 0; }
-.dairy-summary-strip span { display: block; color: #74817b; font-size: 12px; }
-.dairy-summary-strip strong { display: block; margin-top: 5px; color: #14251e; font-size: 20px; line-height: 1.2; font-weight: 800; overflow-wrap: anywhere; }
-.dairy-primary-layout { display: grid; gap: 20px; align-items: start; }
-.dairy-primary-main { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
-.dairy-statement-column { min-width: 0; }
-.dairy-statement-card { width: 100%; }
-.dairy-calendar-card { min-width: 0; padding: 18px; border: 1px solid #d6dfda; border-radius: 12px; background: #fff; box-shadow: 0 2px 7px rgba(21,48,34,.05); }
-.dairy-calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 15px; }
-.dairy-calendar-heading h3 { color: #14251e; font-size: 17px; line-height: 1.25; font-weight: 800; }
-.dairy-calendar-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 13px; color: #6f7d76; font-size: 11px; }
-.dairy-calendar-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.dairy-calendar-legend i { width: 9px; height: 9px; border: 1px solid; border-radius: 3px; }
-.dairy-calendar-legend i.received { border-color: #3b9360; background: #e8f6ed; }
-.dairy-calendar-legend i.naga { border-color: #e26e61; background: #fde8e4; }
-.dairy-calendar-legend i.pending { border-color: #d0a128; border-style: dashed; background: #fff4d4; }
-.dairy-calendar-scroll { min-width: 0; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
-.dairy-calendar-shell { min-width: 560px; }
-.dairy-calendar-weekdays,.dairy-calendar-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
-.dairy-calendar-weekdays { margin-bottom: 7px; }
-.dairy-calendar-weekdays span { color: #718079; font-size: 11px; text-align: center; }
-.dairy-calendar-day,.dairy-calendar-blank { min-height: 86px; border-radius: 9px; }
-.dairy-calendar-day { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 10px; border: 1px solid #e4e9e6; background: #fbfcfb; color: #263c32; text-align: left; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
-.dairy-calendar-day:not(:disabled):hover { transform: translateY(-1px); border-color: #7fb792; box-shadow: 0 3px 8px rgba(34,89,57,.1); }
-.dairy-calendar-day:focus-visible { outline: 2px solid #24613b; outline-offset: 2px; }
-.dairy-calendar-day:disabled { opacity: 1; cursor: default; }
-.dairy-calendar-day strong { font-size: 15px; line-height: 1; font-weight: 750; }
-.dairy-calendar-day small { font-size: 11px; line-height: 1; font-weight: 700; }
-.dairy-calendar-day.received { border-color: #cce5d4; background: #e8f6ed; color: #287348; }
-.dairy-calendar-day.naga { border-color: #f5ded9; background: #fde8e4; color: #c13f31; }
-.dairy-calendar-day.pending { border-color: #d6aa38; border-style: dashed; background: #fff4d4; color: #966a00; }
-.dairy-calendar-day.neutral { background: #fbfcfb; }
-.dairy-calendar-day.future { border-color: #e7ece9; background: #fbfcfb; color: #9aa59f; }
-.dairy-calendar-day.selected { border-color: #175b35; box-shadow: 0 0 0 2px rgba(23,91,53,.15); }
-.dairy-detail-actions > .glass { align-self: start; }
+/* Supplier ledger palette stays scoped to the Dairy detail route. */
+.app-navigation-shell:has(.dairy-supplier-page),
+.dairy-supplier-page {
+  --ledger-bg: #eef3ee;
+  --ledger-surface: #fff;
+  --ledger-ink: #14281d;
+  --ledger-muted: #5d7064;
+  --ledger-line: #d9e2da;
+  --ledger-green: #1f6b3a;
+  --ledger-deep: #123524;
+  --ledger-red: #b3402f;
+  --ledger-red-bg: #fbe9e5;
+  --ledger-amber: #8a5d08;
+  --ledger-amber-bg: #fbf0d4;
+  --ledger-green-bg: #e1f1e5;
+  --ledger-field: #f7faf7;
+  --ledger-button-ink: #fff;
+  background: var(--ledger-bg);
+  color: var(--ledger-ink);
+  color-scheme: light;
+}
 
-@media (min-width: 1100px) {
-  .dairy-primary-layout { grid-template-columns: minmax(0,2fr) minmax(320px,.9fr); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.app-navigation-shell:has(.dairy-supplier-page), .dairy-supplier-page) {
+    --ledger-bg: #0d1611;
+    --ledger-surface: #15231b;
+    --ledger-ink: #e6efe8;
+    --ledger-muted: #92a698;
+    --ledger-line: #263a2d;
+    --ledger-green: #6fcf8d;
+    --ledger-deep: #0a1a11;
+    --ledger-red: #ff9a88;
+    --ledger-red-bg: #3a1d19;
+    --ledger-amber: #f0c96a;
+    --ledger-amber-bg: #3a2f12;
+    --ledger-green-bg: #17321f;
+    --ledger-field: #101c15;
+    --ledger-button-ink: #07130b;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] :is(.app-navigation-shell:has(.dairy-supplier-page), .dairy-supplier-page) {
+  --ledger-bg: #0d1611;
+  --ledger-surface: #15231b;
+  --ledger-ink: #e6efe8;
+  --ledger-muted: #92a698;
+  --ledger-line: #263a2d;
+  --ledger-green: #6fcf8d;
+  --ledger-deep: #0a1a11;
+  --ledger-red: #ff9a88;
+  --ledger-red-bg: #3a1d19;
+  --ledger-amber: #f0c96a;
+  --ledger-amber-bg: #3a2f12;
+  --ledger-green-bg: #17321f;
+  --ledger-field: #101c15;
+  --ledger-button-ink: #07130b;
+  color-scheme: dark;
+}
+
+.app-navigation-shell:has(.dairy-supplier-page) .farm-layout-header {
+  background: var(--ledger-deep);
+  border-color: var(--ledger-line);
+}
+.app-navigation-shell:has(.dairy-supplier-page) .farm-layout-header :is(.text-lg, .text-base, .text-sm, button) { color: #e6efe8; }
+.app-navigation-shell:has(.dairy-supplier-page) .farm-layout-header button:hover { background: #ffffff1a; }
+.app-navigation-shell:has(.dairy-supplier-page) .farm-mobile-tabs {
+  background: var(--ledger-surface);
+  border-color: var(--ledger-line);
+  color: var(--ledger-ink);
+}
+.app-navigation-shell:has(.dairy-supplier-page) .farm-mobile-tabs :is(a, button) { color: var(--ledger-muted); }
+.app-navigation-shell:has(.dairy-supplier-page) .farm-mobile-tabs a.active { color: var(--ledger-ink); }
+
+.dairy-supplier-page {
+  container-type: inline-size;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding-bottom: 20px;
+  font: 400 15px/1.45 Figtree, system-ui, sans-serif;
+}
+.dairy-supplier-page :is(h1, h2, .dairy-summary-strip strong) {
+  font-family: "Bricolage Grotesque", Figtree, system-ui, sans-serif;
+  font-weight: 700;
+}
+.dairy-supplier-page :focus-visible { outline: 2px solid var(--ledger-green); outline-offset: 2px; }
+.dairy-supplier-page button:disabled { cursor: default; opacity: .45; }
+.dairy-supplier-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 20px;
+}
+.dairy-supplier-header h1 { font-size: 30px; line-height: 1.1; }
+.dairy-ledger-subtitle { margin-top: 4px; color: var(--ledger-muted); }
+.dairy-ledger-subtitle b { color: var(--ledger-ink); font-weight: 600; }
+.dairy-month-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--ledger-surface);
+  box-shadow: 0 1px 2px rgb(18 53 36 / 7%);
+}
+.dairy-month-switcher button { padding: 8px 12px; border-radius: 7px; }
+.dairy-month-switcher button:hover:not(:disabled) { background: var(--ledger-green-bg); }
+.dairy-month-switcher strong { min-width: 128px; text-align: center; font-weight: 600; }
+.dairy-primary-layout { display: grid; gap: 20px 28px; }
+.dairy-primary-main { display: flex; min-width: 0; flex-direction: column; gap: 16px; }
+.app-navigation-shell .dairy-primary-layout > .dairy-statement-column,
+.dairy-statement-column { display: grid; width: auto; min-width: 0; gap: 16px; grid-template-rows: auto 1fr; }
+.app-navigation-shell .dairy-primary-layout > .dairy-statement-column { background: transparent !important; }
+.app-navigation-shell .dairy-statement-column > .dairy-ledger-card { margin: 0; }
+.dairy-supplier-page :is(.dairy-summary-strip, .dairy-calendar-card, .dairy-ledger-card) {
+  border: 0;
+  border-radius: 16px;
+  background: var(--ledger-surface);
+  box-shadow: 0 1px 2px rgb(18 53 36 / 7%);
+}
+.dairy-summary-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px 0; }
+.dairy-summary-strip > div { padding: 12px clamp(10px, 1.6cqi, 20px); overflow-wrap: anywhere; }
+.dairy-summary-strip span { color: var(--ledger-muted); font-size: 12px; letter-spacing: .02em; }
+.dairy-summary-strip strong { display: block; margin-top: 2px; font-size: clamp(20px, 2.3cqi, 26px); }
+.dairy-calendar-card { display: flex; flex: 1; flex-direction: column; padding: 18px; }
+.dairy-calendar-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.dairy-calendar-heading h3 { font: 700 17px/1.45 "Bricolage Grotesque", Figtree, system-ui, sans-serif; }
+.dairy-calendar-legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--ledger-muted); font-size: 12px; }
+.dairy-calendar-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.dairy-calendar-legend i { width: 10px; height: 10px; border: 1px solid; border-radius: 3px; }
+.dairy-calendar-legend .received { border-color: var(--ledger-green); background: var(--ledger-green-bg); }
+.dairy-calendar-legend .naga { border-color: var(--ledger-red); background: var(--ledger-red-bg); }
+.dairy-calendar-legend .pending { border: 1px dashed var(--ledger-amber); background: var(--ledger-amber-bg); }
+.dairy-calendar-grid { flex: 1; display: grid; grid-template: 24px / repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(70px, 1fr); gap: 6px; }
+.dairy-calendar-weekday { color: var(--ledger-muted); text-align: center; font-size: 12px; }
+.dairy-calendar-day {
+  min-width: 0;
+  min-height: 78px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: var(--ledger-field);
+  text-align: left;
+}
+.dairy-calendar-day:hover:not(:disabled) { outline: 2px solid var(--ledger-green); outline-offset: -2px; }
+.dairy-calendar-day-top, .dairy-calendar-amounts > span { display: flex; justify-content: space-between; gap: 4px; }
+.dairy-calendar-day-top strong { font-size: 14px; font-weight: 600; }
+.dairy-calendar-day-top i { align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--ledger-green); }
+.dairy-calendar-day small { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-size: 13px; font-weight: 700; }
+.dairy-calendar-day.received { background: var(--ledger-green-bg); }
+.dairy-calendar-day.naga { background: var(--ledger-red-bg); }
+.dairy-calendar-day.naga small { color: var(--ledger-red); }
+.dairy-calendar-day.pending { border: 1px dashed var(--ledger-amber); background: var(--ledger-amber-bg); }
+.dairy-calendar-day.pending small { color: var(--ledger-amber); }
+.dairy-calendar-day:disabled:not(.future) { opacity: 1; }
+.dairy-calendar-amounts { color: var(--ledger-muted); font-size: 12px; line-height: 1.35; }
+.dairy-calendar-amounts b { color: var(--ledger-ink); font-size: 13px; overflow-wrap: anywhere; text-align: right; }
+.dairy-supplier-page .dairy-ledger-card { padding: 14px; }
+.dairy-ledger-card h2, .dairy-day-dialog h2 { font-size: 17px; margin-bottom: 10px; }
+.dairy-statement-heading { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px !important; }
+.dairy-statement-heading span, .dairy-payment-history em {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--ledger-green-bg);
+  color: var(--ledger-green);
+  font: 600 12px/1.45 Figtree, system-ui, sans-serif;
+}
+.dairy-statement-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; font-size: 14px; }
+.dairy-statement-row + .dairy-statement-row { border-top: 1px solid var(--ledger-line); }
+.dairy-statement-row dt { color: var(--ledger-muted); font-weight: 500; }
+.dairy-statement-row dd { font-size: 15px; font-weight: 600; text-align: right; }
+.dairy-closing-row dd { font-size: 18px; }
+.dairy-statement-row .dairy-balance-due { color: var(--ledger-red); font-weight: 700; }
+.dairy-statement-row .dairy-balance-advance { color: var(--ledger-green); font-weight: 700; }
+.dairy-all-months { margin-top: 14px; padding-top: 10px; border-top: 2px solid var(--ledger-line); }
+.dairy-all-months h3 { margin-bottom: 2px; font-size: 14px; font-weight: 600; }
+.dairy-balance-note, .dairy-payment-hint, .dairy-payment-note, .dairy-ledger-empty { color: var(--ledger-muted); }
+.dairy-balance-note, .dairy-payment-hint { margin-top: 8px; font-size: 12px; }
+.dairy-payment-note { margin: 4px 0 6px; font-size: 13px; }
+.dairy-ledger-empty { font-size: 14px; }
+.dairy-payment-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 6px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--ledger-bg);
+}
+.dairy-payment-modes label span { display: block; padding: 9px 6px; border-radius: 7px; text-align: center; font-size: 13px; font-weight: 500; color: var(--ledger-muted); cursor: pointer; }
+.dairy-payment-modes input:checked + span { background: var(--ledger-surface); color: var(--ledger-ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 12%); }
+.dairy-payment-modes input:focus-visible + span { outline: 2px solid var(--ledger-green); }
+.dairy-payment-modes:disabled { opacity: .55; }
+.dairy-supplier-page label > div:first-child { margin: 8px 0 3px; color: var(--ledger-muted); font: 400 13px/1.45 Figtree, system-ui, sans-serif; }
+.dairy-supplier-page label > input:not([type="radio"]) {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ledger-bg);
+  color: var(--ledger-ink);
+  font: inherit;
+}
+.dairy-supplier-page label > input::placeholder { color: var(--ledger-muted); }
+.dairy-supplier-page label > input:focus { box-shadow: none; }
+.dairy-supplier-page .dairy-ledger-primary {
+  width: 100%;
+  min-height: 0;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--ledger-green);
+  color: var(--ledger-button-ink);
+  font: 600 15px/1.45 Figtree, system-ui, sans-serif;
+}
+.dairy-ledger-link { width: 100%; margin-top: 6px; padding: 8px; color: var(--ledger-green); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.dairy-ledger-error { min-height: 14px; margin-top: 4px; color: var(--ledger-red); font-size: 13px; }
+.dairy-payment-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 8px 0; font-size: 14px; }
+.dairy-payment-history li + li { border-top: 1px solid var(--ledger-line); }
+.dairy-payment-history em { margin-left: 8px; padding: 2px 8px; font-size: 11px; }
+.dairy-history-actions { grid-column: 1 / -1; display: flex; gap: 14px; font-size: 12px; color: var(--ledger-green); }
+.dairy-history-actions button:last-child, .dairy-delete-link { color: var(--ledger-red); }
+.dairy-day-dialog {
+  width: min(340px, 92vw);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--ledger-line);
+  border-radius: 14px;
+  background: var(--ledger-surface);
+  color: var(--ledger-ink);
+}
+.dairy-day-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.dairy-day-dialog h2 { margin-bottom: 4px; font-size: 18px; }
+.dairy-dialog-buttons { display: flex; gap: 8px; margin-top: 14px; }
+.dairy-dialog-buttons button { flex: 1; }
+.dairy-dialog-buttons button:not(.dairy-ledger-link) { margin: 0; min-height: 0; padding: 10px; border-radius: 9px; }
+.dairy-dialog-buttons button:not(.dairy-ledger-link, .dairy-ledger-primary) { border: 1px solid var(--ledger-line); background: transparent; color: var(--ledger-ink); }
+
+@container (width > 860px) {
+  .dairy-primary-layout { grid-template-columns: minmax(0, 1fr) 340px; }
+}
+@container (width <= 520px) {
+  .dairy-supplier-header h1 { font-size: 25px; }
+  .dairy-month-switcher { max-width: 100%; }
+  .dairy-month-switcher strong { min-width: 0; padding-inline: 4px; }
+  .dairy-summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dairy-calendar-card { padding: 14px 10px; }
+  .dairy-calendar-grid { gap: 4px; }
+  .dairy-calendar-day { min-height: 62px; padding: 5px; }
+  .dairy-calendar-day small, .dairy-calendar-amounts, .dairy-calendar-amounts b { font-size: 10px; }
+  .dairy-calendar-amounts > span { gap: 1px; flex-wrap: wrap; }
+  .dairy-calendar-day-top i { width: 7px; height: 7px; }
 }
 
 .scrollbar::-webkit-scrollbar {
@@ -285,21 +492,6 @@ body:has(.dairy-side-actions) .mb-6.flex > div:last-child {
     max-width: 100%;
   }
 
-  .dairy-supplier-header { align-items: stretch; flex-direction: column; gap: 12px; }
-  .dairy-supplier-header h2 { font-size: 22px; }
-  .dairy-month-switcher { width: 100%; grid-template-columns: 1fr minmax(130px,1.4fr) 1fr; }
-  .dairy-month-switcher button,.dairy-month-switcher strong { padding-inline: 9px; font-size: 12px; }
-  .dairy-summary-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .dairy-summary-strip > div { padding: 12px 14px; }
-  .dairy-summary-strip > div:nth-child(2) { border-right: 0; }
-  .dairy-summary-strip > div:nth-child(-n+2) { border-bottom: 1px solid #dfe6e2; }
-  .dairy-summary-strip strong { font-size: 18px; }
-  .dairy-calendar-card { padding: 14px 12px; }
-  .dairy-calendar-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
-  .dairy-calendar-legend { justify-content: flex-start; }
-  .dairy-calendar-shell { min-width: 540px; }
-  .dairy-calendar-day,.dairy-calendar-blank { min-height: 74px; }
-  .dairy-calendar-day { padding: 8px; }
 
 }
 

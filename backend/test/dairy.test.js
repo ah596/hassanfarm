@@ -142,12 +142,14 @@ test('Simultaneous saves and a later edit keep one daily collection and one amou
 
 test('Retried payment counts once, while a distinct partial payment also counts', async t => {
   const writes = fixture(t, { entries: [{ id: 'e1', userId: 'owner', supplierId: 's1', date: '2024-02-29', quantityKg: 5, ratePerKg: 100, amount: 500 }] });
-  const body = { month: '2024-02', amountPaid: 100, paymentDate: '2024-03-01', requestId: 'payment-request-0001' };
+  const body = { month: '2024-02', amountPaid: 100, paymentDate: '2024-03-01', requestId: 'payment-request-0001', paymentType: 'payable' };
   await Promise.all([invoke(savePayment, { body }), invoke(savePayment, { body })]);
   await invoke(savePayment, { body: { ...body, amountPaid: 50, requestId: 'payment-request-0002' } });
   assert.equal(writes.records.milkPayments.length, 2);
   const { monthly } = await invoke(getSupplier);
   assert.equal(monthly.payment.amountPaid, 150);
+  assert.ok(monthly.payments.every(row => row.paymentType === 'payable'));
+  await assert.rejects(invoke(savePayment, { body: { ...body, paymentType: 'advance' } }), error => error.statusCode === 409);
   assert.equal(monthly.payment.remaining, 350);
   assert.equal(monthly.payment.status, 'Partial');
   await assert.rejects(invoke(savePayment, { body: { ...body, amountPaid: 200 } }), error => error.statusCode === 409);

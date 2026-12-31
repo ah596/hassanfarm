@@ -11,6 +11,8 @@ export function balanceFields(balance) {
   return { balance, remaining: Math.max(0, balance), advance: Math.max(0, -balance) };
 }
 
+const sumMilk = entries => entries.reduce((sum, item) => sum + Math.round(Number(item.quantityKg || 0) * 1000), 0) / 1000;
+
 export function accountSummary(entries, payments) {
   const totalAmount = sumMoney(entries, 'amount');
   const amountPaid = sumMoney(payments, 'amountPaid');
@@ -45,17 +47,24 @@ export function supplierSummary(supplier, entries, month, payments = [], today =
   }
   const receivedDates = new Set(list.filter(item => Number(item.quantityKg) > 0).map(item => item.date));
   const nagaDates = new Set(calendar.filter(item => item.status === 'Naga' && !receivedDates.has(item.date)).map(item => item.date));
-  const totalMilk = list.reduce((sum, item) => sum + Math.round(Number(item.quantityKg || 0) * 1000), 0) / 1000;
+  const totalMilk = sumMilk(list);
   const totalAmount = sumMoney(list, 'amount');
   // Payment.month is the statement it was allocated to; paymentDate is the actual paid date.
   const monthPayments = payments.filter(item => item.month === month);
   const amountPaid = sumMoney(monthPayments, 'amountPaid');
-  const openingBalance = (minorUnits(sumMoney(entries.filter(item => item.date < start), 'amount'))
-    - minorUnits(sumMoney(payments.filter(item => item.month < month), 'amountPaid'))) / 100;
+  const priorEntries = entries.filter(item => item.date < start);
+  const priorAmount = minorUnits(sumMoney(priorEntries, 'amount'));
+  const priorPaid = minorUnits(sumMoney(payments.filter(item => item.month < month), 'amountPaid'));
+  const openingBalance = (priorAmount - priorPaid) / 100;
   return {
     month, startDate: rangeStart, endDate: end, totalMilk, totalAmount,
     receivedDays: receivedDates.size, nagaDays: nagaDates.size,
     averageMilk: receivedDates.size ? totalMilk / receivedDates.size : 0, calendar,
+    totalsThroughMonth: {
+      totalMilk: sumMilk([...priorEntries, ...list]),
+      totalAmount: (priorAmount + minorUnits(totalAmount)) / 100,
+      amountPaid: (priorPaid + minorUnits(amountPaid)) / 100
+    },
     payments: monthPayments.sort((a, b) => String(b.paymentDate || b.createdAt).localeCompare(String(a.paymentDate || a.createdAt))),
     payment: statementPayment(openingBalance, totalAmount, amountPaid)
   };
